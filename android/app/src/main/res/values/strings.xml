@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Glances</string>
+
+    <!-- Limits -->
+    <string name="window_five_hour">5-hour</string>
+    <string name="window_daily">Daily</string>
+    <string name="window_weekly">Weekly</string>
+    <string name="window_monthly">Monthly</string>
+    <string name="window_balance">Balance</string>
+    <string name="window_tools">Tools, %1$s</string>
+    <string name="used_this_month">Used this month</string>
+    <string name="left_this_month">Left this month</string>
+    <string name="credits">%1$s cr</string>
+    <string name="resets_at">Resets %1$s</string>
+    <string name="updated_at">Updated %1$s</string>
+    <plurals name="minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+
+    <!-- Status -->
+    <string name="status_loading">Loading…</string>
+    <string name="status_not_connected">Tap to connect</string>
+    <string name="status_sign_in">Key rejected, tap to fix</string>
+    <string name="status_stale">Old, from %1$s</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_offline_from">Offline, from %1$s</string>
+    <string name="status_failed">Can\'t refresh</string>
+    <string name="status_failed_from">Can\'t refresh, from %1$s</string>
+
+    <!-- Widgets -->
+    <string name="sample_provider">Provider</string>
+    <string name="sample_monogram">Pr</string>
+    <string name="sample_percent">68%</string>
+    <string name="refresh">Refresh</string>
+    <string name="choose_provider">Choose a provider</string>
+    <string name="choose_providers">Choose your providers</string>
+    <string name="more_providers">%1$d more</string>
+    <string name="widget_square">Square</string>
+    <string name="widget_bar">Bar</string>
+    <string name="widget_list">List</string>
+    <string name="widget_square_description">One provider as a number or a pie</string>
+    <string name="widget_bar_description">One provider as a bar</string>
+    <string name="widget_list_description">Several providers as bars</string>
+
+    <!-- Main screen -->
+    <string name="section_widgets">Widgets</string>
+    <string name="section_add_widget">Add a widget</string>
+    <string name="section_connected">Connected</string>
+    <string name="section_available">Connect a provider</string>
+    <string name="section_unavailable">Can\'t connect yet</string>
+    <string name="no_widgets">Nothing on your home screen yet. Pick a shape below to add one.</string>
+    <string name="connect_first">Connect a provider below, then add a widget for it.</string>
+    <plurals name="provider_count">
+        <item quantity="one">%d provider</item>
+        <item quantity="other">%d providers</item>
+    </plurals>
+    <string name="widget_summary">%1$s · %2$s · every %3$s</string>
+    <string name="route_official">Official API</string>
+    <string name="route_unofficial">Unofficial, may stop working</string>
+    <string name="route_none">See why</string>
+    <string name="error_sign_in">The key was rejected. Add a new one.</string>
+    <string name="error_no_access">This key can\'t read usage. The plan may have ended, or the key lacks a permission.</string>
+    <string name="error_rate_limited">The provider asked for a pause. AI Glances tries again later.</string>
+    <string name="error_offline">There is no internet connection.</string>
+    <string name="error_unavailable">The provider didn\'t answer. Try again in a moment.</string>
+    <string name="error_unreadable">The provider changed its answer, and this version can\'t read it.</string>
+
+    <!-- Provider sheet -->
+    <string name="api_key">API key</string>
+    <string name="github_token">Access token</string>
+    <string name="show_key">Show</string>
+    <string name="hide_key">Hide</string>
+    <string name="get_key">Get a key</string>
+    <string name="open_usage_page">Open the provider\'s page</string>
+    <string name="connect">Connect</string>
+    <string name="replace_key">Replace key</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="disconnect_title">Disconnect %1$s?</string>
+    <string name="disconnect_text">The key is deleted from this device. Widgets that show %1$s stay, but stop updating.</string>
+    <string name="key_privacy">Encrypted on this device, left out of backups and sent only to %1$s.</string>
+    <string name="allowance">Monthly allowance (optional)</string>
+    <string name="allowance_help">Shows your use as a percentage. Without it you see the credits used.</string>
+    <string name="allowance_plan">%1$s: %2$s</string>
+    <string name="no_app">No app can open this page.</string>
+
+    <!-- Provider notes. Checked December 2026. -->
+    <string name="notes_claude">Anthropic doesn\'t allow other apps to use a Claude sign-in or store its tokens, and none of its API keys can read plan limits. You can see them on Claude\'s usage page.</string>
+    <string name="notes_chatgpt">OpenAI\'s sign-in for other apps doesn\'t include plan limits. Only its own Codex apps can read them, through a private address. You can see them on the Codex usage page.</string>
+    <string name="notes_antigravity">Google\'s terms don\'t allow an Antigravity sign-in to be used in other apps, and there is no API key for the quota. You can see it in Antigravity under Settings, Usage.</string>
+    <string name="notes_meta">Meta\'s terms limit the Muse Code subscription key to Muse Code itself, and no other key can read plan limits. On your computer, \"muse usage\" shows them.</string>
+    <string name="notes_copilot">Uses GitHub\'s billing API. It covers plans you pay for yourself, not a seat from an organisation. GitHub reports the credits you used, but not your allowance.</string>
+    <string name="notes_opencode">Uses the usage API from OpenCode\'s docs, and shows your 5-hour, weekly and monthly limits.</string>
+    <string name="notes_commandcode">Uses the same address as Command Code\'s own command line app. It isn\'t in their docs, so it may change or stop working. Their terms restrict automated requests without naming this case.</string>
+    <string name="notes_deepseek">Uses DeepSeek\'s balance API. DeepSeek is pay as you go, so it shows the money you have left instead of a percentage.</string>
+    <string name="notes_zai">Uses the same address as Z.ai\'s own usage plugin. It isn\'t in their API docs, so it may change or stop working. Z.ai limits the coding plan to supported tools; AI Glances only reads the quota and uses none of it.</string>
+    <string name="steps_copilot">Create a token on GitHub. The link fills in the only permission it needs, \"Plan: read\". Then paste it here.</string>
+    <string name="steps_opencode">In the OpenCode Console, create a personal API key in the workspace that has Go. Then paste it here.</string>
+    <string name="steps_commandcode">Create an API key in Command Code\'s settings. Then paste it here.</string>
+    <string name="steps_deepseek">Create an API key on DeepSeek\'s platform. Then paste it here.</string>
+    <string name="steps_zai">Create an API key in the Z.ai console, with the account that has the coding plan. Then paste it here.</string>
+
+    <!-- Widget editor -->
+    <string name="new_widget">New widget</string>
+    <string name="edit_widget">Edit widget</string>
+    <string name="add">Add</string>
+    <string name="close">Close</string>
+    <string name="wallpaper_light">Light wallpaper</string>
+    <string name="wallpaper_dark">Dark wallpaper</string>
+    <string name="setting_provider">Provider</string>
+    <string name="setting_providers">Providers</string>
+    <string name="setting_limit">Limit to show</string>
+    <string name="limit_auto">Closest to running out</string>
+    <string name="setting_style">Style</string>
+    <string name="style_number">Number</string>
+    <string name="style_pie">Pie</string>
+    <string name="setting_theme">Theme</string>
+    <string name="theme_material">Material</string>
+    <string name="theme_glass">Glass</string>
+    <string name="setting_background">Background</string>
+    <string name="setting_transparency">Transparency</string>
+    <string name="contrast_warning">Text may be hard to read on some wallpapers.</string>
+    <string name="setting_interval">Refresh every</string>
+    <string name="interval_battery">%1$s while battery saver is on. Tap the widget\'s refresh button to update it sooner.</string>
+    <string name="setting_reset">Show reset time</string>
+    <string name="editor_no_provider">Connect a provider first. Your widget will show its usage.</string>
+    <string name="editor_connect">Choose a provider</string>
+    <string name="pin_unsupported">Your home screen doesn\'t support adding widgets from here. Hold an empty spot on it and choose Widgets.</string>
+    <string name="color_auto">Automatic</string>
+    <string name="color_white">White</string>
+    <string name="color_black">Black</string>
+    <string name="color_slate">Slate</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_green">Green</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_rose">Rose</string>
+</resources>
