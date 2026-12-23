@@ -1,0 +1,104 @@
+import { findCommand, type Run } from "./command.ts"
+import type { Config, ProviderSettings } from "./config.ts"
+import type { Fetch } from "./http.ts"
+import { PROVIDERS, type Provider } from "./providers/index.ts"
+import { API_VERSION, PROVIDER_IDS, UsageError, type Limit, type ProviderId, type ProviderUsage, type UsageResponse } from "./types.ts"
+
+const MINUTE = 60_000
+/** A failure is tried again sooner, so that a fix shows up soon. */
+const RETRY_AFTER_ERROR = MINUTE
+const RETRY_AFTER_RATE_LIMIT = 15 * MINUTE
+/** The phone waits 15 seconds. A slower provider is left to finish for the next request. */
+const MAX_WAIT = 10_000
+
+export type Read = (id: ProviderId) => Promise<Limit[]>
+
+/** Reads a provider the way the config says. */
+export const createRead = (config: Config, run: Run, fetch: Fetch): Read => (id) =>
+  readProvider(PROVIDERS[id], config.providers[id], run, fetch)
+
+async function readProvider(provider: Provider, settings: ProviderSettings, run: Run, fetch: Fetch): Promise<Limit[]> {
+  if (!settings.enabled) throw new UsageError("not_configured", "Turned off on the server.")
+  if (provider.command !== null) {
+    const file = await findCommand(settings.command ?? provider.command)
+    if (!file) throw new UsageError("not_configured", `The "${provider.command}" command isn't installed on the server.`)
+    return provider.read(run, file)
+  }
+  if (!settings.key) throw new UsageError("not_configured", "There is no key for it on the server.")
+  return provider.read(fetch, { key: settings.key, monthlyAllowance: settings.monthlyAllowance }, new Date())
+}
+
+interface Entry {
+  limits: Limit[]
+  readAt: number | null
+  error: UsageError | null
+  nextReadAt: number
+  running: Promise<void> | null
+}
+
+/**
+ * Keeps the last reading of every provider in memory. Nothing is read until someone asks, and then only what is older
+ * than the cache time. Requests at the same time share one reading.
+ */
+export class Usage {
+  private readonly entries = new Map<ProviderId, Entry>(
+    PROVIDER_IDS.map((id) => [id, { limits: [], readAt: null, error: null, nextReadAt: 0, running: null }]),
+  )
+  private readonly read: Read
+  private readonly cacheMs: number
+  private readonly now: () => number
+  private readonly maxWait: number
+
+  constructor(read: Read, cacheMinutes: number, now: () => number = Date.now, maxWait = MAX_WAIT) {
+    this.read = read
+    this.cacheMs = cacheMinutes * MINUTE
+    this.now = now
+    this.maxWait = maxWait
+  }
+
+  async get(): Promise<UsageResponse> {
+    const running = [...this.entries].map(([id, entry]) => this.refresh(id, entry))
+    let timer: NodeJS.Timeout | undefined
+    await Promise.race([Promise.all(running), new Promise((resolve) => (timer = setTimeout(resolve, this.maxWait)))])
+    clearTimeout(timer)
+    return {
+      version: API_VERSION,
+      generatedAt: new Date(this.now()).toISOString(),
+      providers: [...this.entries].map(([id, entry]) => describe(id, entry)),
+    }
+  }
+
+  private refresh(id: ProviderId, entry: Entry): Promise<void> {
+    if (entry.running) return entry.running
+    if (this.now() < entry.nextReadAt) return Promise.resolve()
+    entry.running = this.update(id, entry).finally(() => (entry.running = null))
+    return entry.running
+  }
+
+  private async update(id: ProviderId, entry: Entry): Promise<void> {
+    try {
+      entry.limits = await this.read(id)
+      entry.readAt = this.now()
+      entry.error = null
+      entry.nextReadAt = this.now() + this.cacheMs
+    } catch (cause) {
+      const error = cause instanceof UsageError ? cause : new UsageError("unavailable", "The server couldn't read it.")
+      // The name only: a message could quote an answer or a path.
+      if (error !== cause) console.error(`${id}: unexpected ${cause instanceof Error ? cause.name : typeof cause}`)
+      if (error.code === "not_configured") [entry.limits, entry.readAt] = [[], null]
+      entry.error = error
+      entry.nextReadAt = this.now() + (error.code === "rate_limited" ? (error.retryAfterMs ?? RETRY_AFTER_RATE_LIMIT) : RETRY_AFTER_ERROR)
+    }
+  }
+}
+
+function describe(id: ProviderId, { limits, readAt, error }: Entry): ProviderUsage {
+  const failure = error ?? (readAt === null ? new UsageError("unavailable", "The server is still reading it. Try again in a moment.") : null)
+  return {
+    id,
+    name: PROVIDERS[id].name,
+    readAt: readAt === null ? null : new Date(readAt).toISOString(),
+    limits,
+    error: failure && { code: failure.code, message: failure.message },
+  }
+}
