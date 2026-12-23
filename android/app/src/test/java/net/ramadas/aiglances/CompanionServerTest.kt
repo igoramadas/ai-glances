@@ -145,8 +145,10 @@ class ServerAddressTest {
 
     @Test
     fun `what can't be an address is refused`() {
-        listOf("", "  ", "my server", "ftp://nas", "http://", "http://me:pw@nas", "http://nas?token=1", "http://nas#1", "aiglances://server")
-            .forEach { assertNull(it, serverUrl(it)) }
+        listOf(
+            "", "  ", "my server", "ftp://nas", "http://", "http://me:pw@nas", "http://nas?token=1", "http://nas#1",
+            "aiglances://server", "192.168.1.20:0", "192.168.1.20:83777", "http://192.168.1.20:65536",
+        ).forEach { assertNull(it, serverUrl(it)) }
     }
 
     @Test
