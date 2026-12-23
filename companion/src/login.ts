@@ -49,7 +49,8 @@ export class Login {
 
   signIn(password: string, { address, local, device }: Visitor): SignIn {
     const known = device !== undefined && this.isDevice(device) ? device : null
-    const own = known ?? address
+    // An address comes from a header, so it must not be able to pass for another key.
+    const own = known ? `device ${known}` : `address ${address}`
     const limits = new Map([[own, MAX_TRIES]])
     if (!known && !local) limits.set("outside", MAX_TRIES_OUTSIDE)
 

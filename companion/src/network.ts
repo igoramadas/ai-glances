@@ -31,14 +31,16 @@ export const httpUrl = (host: string, port: number): string => `http://${isIP(ho
 
 /**
  * Who sent a request. A proxy adds the address it got the request from at the end of X-Forwarded-For, and whatever came
- * before that can be made up, so the last public address counts. The header is ignored unless a private address sent it.
+ * before that can be made up, so the last public address counts. If that isn't an address, the proxy's own one does. The
+ * header is ignored unless a private address sent it.
  */
 export function readClient({ headers, socket }: IncomingMessage): { address: string; local: boolean } {
   const peer = socket.remoteAddress ?? ""
   const forwarded = isPrivate(peer) ? headers["x-forwarded-for"] : undefined
   if (forwarded === undefined) return { address: network(peer), local: isPrivate(peer) }
   const hops = String(forwarded).split(",").map((hop) => hop.trim())
-  return { address: network(hops.findLast((hop) => !isPrivate(hop)) ?? hops.at(-1)!), local: false }
+  const client = hops.findLast((hop) => !isPrivate(hop)) ?? hops.at(-1)!
+  return { address: network(isIP(client) ? client : peer), local: false }
 }
 
 /** An IPv6 connection usually has a whole /64 network to choose addresses from, so that is what counts as one. */
@@ -62,10 +64,12 @@ export function isHttps({ headers, socket }: IncomingMessage, url: string | null
 }
 
 /** Whether a form was sent from this server's own page. Browsers always say where a form came from. */
-export function isSameOrigin({ headers }: IncomingMessage, url: string | null): boolean {
-  const { origin, host } = headers
+export function isSameOrigin(request: IncomingMessage, url: string | null): boolean {
+  const { origin, host } = request.headers
   if (!origin || !URL.canParse(origin)) return false
-  const from = new URL(origin).host
+  const from = new URL(origin)
   // A proxy may pass on its own name for this server, so the address in the settings counts too.
-  return from === host || (url !== null && from === new URL(url).host)
+  if (url !== null && from.origin === new URL(url).origin) return true
+  // A plain HTTP page can be changed on its way, so it must not send forms to the HTTPS one.
+  return from.host === host && (from.protocol === "https:" || (from.protocol === "http:" && !isHttps(request, url)))
 }

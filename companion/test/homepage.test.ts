@@ -157,6 +157,9 @@ test("strangers can't lock out a known browser or the home network", () => {
   for (const device of ["", ".", "a.b", `x${first.device}`, `${first.device}.x`]) {
     assert.ok("error" in login.signIn(PASSWORD, visitor("stranger 1000", { device })), device)
   }
+  assert.deepEqual(login.signIn("wrong", visitor("outside", { local: true })), { error: "wrong" })
+  assert.ok("session" in login.signIn(PASSWORD, visitor("outside", { local: true })))
+  assert.ok("error" in login.signIn(PASSWORD, visitor("stranger 1000")))
   // A real one has its own limit.
   for (let index = 0; index < 10; index++) login.signIn("wrong", visitor("thief", { device: first.device }))
   assert.ok("error" in login.signIn(PASSWORD, visitor("thief", { device: first.device })))
@@ -189,6 +192,7 @@ test("the client's address is the last public one, and only a private proxy may 
   assert.deepEqual(forwarded("192.168.1.2", "1.1.1.1, 203.0.113.9, 192.168.1.3"), { address: "203.0.113.9", local: false })
   assert.deepEqual(forwarded("127.0.0.1", "100.100.1.1"), { address: "100.100.1.1", local: false })
   assert.deepEqual(forwarded("203.0.113.9", "192.168.1.5"), { address: "203.0.113.9", local: false })
+  for (const value of ["", "outside", "unknown", "1.1.1.1, unknown", "1.1.1.1, "]) assert.equal(forwarded("192.168.1.2", value).address, "192.168.1.2", value)
   assert.equal(forwarded("::1", "2001:db8:0:1:aaaa::1").address, forwarded("::1", "2001:DB8::1:bbbb:0:0:2").address)
   assert.notEqual(forwarded("::1", "2001:db8:0:1::1").address, forwarded("::1", "2001:db8:0:2::1").address)
 })
@@ -203,6 +207,10 @@ test("HTTPS and the origin are known from the proxy or the settings", () => {
   assert.ok(isSameOrigin(request("192.168.1.2", { origin: url, host: "192.168.1.20:8377" }), url))
   assert.ok(!isSameOrigin(request("192.168.1.2", { origin: "https://example.com", host: "usage.example.com" }), url))
   assert.ok(!isSameOrigin(request("192.168.1.2", { host: "usage.example.com" }), url))
+  assert.ok(isSameOrigin(request("192.168.1.2", { origin: "http://192.168.1.20:8377", host: "192.168.1.20:8377" }), url))
+  assert.ok(!isSameOrigin(request("192.168.1.2", { origin: "http://usage.example.com", host: "usage.example.com" }), url))
+  assert.ok(!isSameOrigin(request("192.168.1.2", { origin: "http://usage.example.com", host: "usage.example.com", "x-forwarded-proto": "https" }), null))
+  assert.ok(!isSameOrigin(request("192.168.1.2", { origin: "ftp://usage.example.com", host: "usage.example.com" }), null))
 })
 
 // What the page shows
