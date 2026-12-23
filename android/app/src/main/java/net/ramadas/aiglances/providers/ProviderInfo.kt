@@ -70,6 +70,16 @@ object Providers {
             "https://z.ai/manage-apikey/apikey-list", R.string.notes_zai, R.string.steps_zai,
             host = "api.z.ai",
         ),
+        ProviderInfo(
+            ProviderId.DEVIN, "Devin", "Dv", Route.UNOFFICIAL, Devin,
+            "https://app.devin.ai/settings/devin-api", R.string.notes_devin, R.string.steps_devin,
+            host = "server.codeium.com",
+        ),
+        ProviderInfo(
+            ProviderId.CAPY, "Capy", "Ca", Route.OFFICIAL, Capy,
+            "https://capy.ai/settings/api", R.string.notes_capy, R.string.steps_capy,
+            host = "api.capy.ai",
+        ),
     )
 
     operator fun get(id: ProviderId): ProviderInfo = all.first { it.id == id }

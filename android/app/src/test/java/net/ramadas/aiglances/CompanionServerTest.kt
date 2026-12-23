@@ -59,7 +59,7 @@ class CompanionServerTest {
     private val now = millis("2026-12-23T13:00:00Z")
 
     private fun read(body: String, status: Int = 200): Map<ProviderId, ServerReading> = runBlocking {
-        CompanionServer.fetch(URL, "token", now, Http { url, headers ->
+        CompanionServer.fetch(URL, "token", now, Http { url, headers, _ ->
             assertEquals("$URL/v1/usage", url)
             assertEquals("Bearer token", headers["Authorization"])
             HttpResult(status, body)
@@ -115,6 +115,15 @@ class CompanionServerTest {
     }
 
     @Test
+    fun `devin and capy come from a server that has them, and are only absent from an older one`() {
+        val capy = """{"window":"monthly","usedPercent":58,"amount":null,"resetsAt":null,"scope":"Machine time","toolsOnly":false}"""
+        val newer = read(answer(provider("claude", limit("5h", 1.0)), provider("devin", limit("daily", 28.0)), provider("capy", capy)))
+        assertEquals(listOf(Meter(UsageWindow.DAILY, 28.0)), newer[ProviderId.DEVIN]?.report?.meters)
+        assertEquals(listOf(Meter(UsageWindow.MONTHLY, 58.0, scope = "Machine time")), newer[ProviderId.CAPY]?.report?.meters)
+        assertEquals(setOf(ProviderId.CLAUDE), read(answer(provider("claude", limit("5h", 1.0)))).keys)
+    }
+
+    @Test
     fun `an answer from something else is an error`() {
         assertEquals(UsageError.UNREADABLE, failure(answer(version = 2)))
         assertEquals(UsageError.UNREADABLE, failure("<html>"))
@@ -165,7 +174,7 @@ class ServerAddressTest {
             .forEach { assertEquals(it, true, InetAddress.getByName(it).isPrivate) }
         listOf("8.8.8.8", "172.32.0.1", "100.63.0.1", "100.128.0.1", "192.169.0.1", "2001:db8::1", "0.0.0.0")
             .forEach { assertEquals(it, false, InetAddress.getByName(it).isPrivate) }
-        assertThrows(CleartextException::class.java) { runBlocking { PlatformHttp.get("http://8.8.8.8/v1/usage", emptyMap()) } }
+        assertThrows(CleartextException::class.java) { runBlocking { PlatformHttp.request("http://8.8.8.8/v1/usage", emptyMap(), null) } }
     }
 }
 
@@ -195,7 +204,7 @@ class ServerRefreshTest {
 
     private fun TestScope.repository(gate: CompletableDeferred<Unit> = CompletableDeferred(Unit)) = UsageRepository(
         store, credentials,
-        Http { url, _ -> requested += url; gate.await(); HttpResult(status, body) },
+        Http { url, _, _ -> requested += url; gate.await(); HttpResult(status, body) },
         this, { true }, { time },
         // Providers with their own key.
         { { _, _ -> UsageReport(listOf(Meter(UsageWindow.WEEKLY, 99.0))) } },

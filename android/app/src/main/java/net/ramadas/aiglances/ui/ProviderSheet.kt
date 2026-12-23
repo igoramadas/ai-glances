@@ -128,7 +128,7 @@ private fun SetupForm(
         Text(stringResource(info.steps!!), style = MaterialTheme.typography.bodyMedium)
         FilledTonalButton({ openLink(app, info.link) }) { Text(stringResource(R.string.get_key)) }
         SecretField(
-            stringResource(if (info.id == ProviderId.COPILOT) R.string.github_token else R.string.api_key),
+            stringResource(if (info.id == ProviderId.COPILOT || info.id == ProviderId.DEVIN) R.string.access_token else R.string.api_key),
             key, { key = it }, failure?.let { stringResource(errorText(it)) }, ::submit,
         )
     }

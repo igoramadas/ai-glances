@@ -35,6 +35,8 @@ object CompanionServer {
         "command-code" to ProviderId.COMMAND_CODE,
         "deepseek" to ProviderId.DEEPSEEK,
         "zai" to ProviderId.ZAI,
+        "devin" to ProviderId.DEVIN,
+        "capy" to ProviderId.CAPY,
     )
     private val WINDOWS = mapOf(
         "5h" to UsageWindow.FIVE_HOUR,
