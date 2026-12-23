@@ -34,6 +34,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -48,6 +49,7 @@ import net.ramadas.aiglances.App
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.AppState
 import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.Server
 import net.ramadas.aiglances.data.UsageRecord
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
@@ -63,13 +65,14 @@ fun SettingsScreen(
     state: AppState,
     refreshing: Set<ProviderId>,
     openProvider: ProviderId?,
+    openServer: ServerSetup?,
     onOpenProvider: (ProviderId?) -> Unit,
+    onOpenServer: (ServerSetup?) -> Unit,
 ) {
     val context = LocalContext.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val connected = Providers.all.filter { it.id in state.accounts }
-    val available = Providers.all.filter { it.id !in state.accounts && it.route != Route.NONE }
-    val unavailable = Providers.all.filter { it.route == Route.NONE }
+    val (own, serverOnly) = Providers.all.filter { it.id !in state.accounts }.partition { it.adapter != null }
     val widgets = state.widgets.entries.sortedBy { it.key }
 
     Scaffold(
@@ -78,8 +81,8 @@ fun SettingsScreen(
             MediumTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    if (connected.isNotEmpty()) RefreshAction(refreshing.isNotEmpty()) {
-                        app.scope.launch { app.refresh(state.accounts.keys) }
+                    if (connected.isNotEmpty() || state.server != null) RefreshAction(refreshing.isNotEmpty()) {
+                        app.scope.launch { app.refreshAll() }
                     }
                 },
                 scrollBehavior = scroll,
@@ -126,24 +129,45 @@ fun SettingsScreen(
                     }
                 }
             }
+            item { Centered { SectionTitle(stringResource(R.string.section_server)) } }
+            item { Centered { ServerItem(state.server) { onOpenServer(ServerSetup()) } } }
             if (connected.isNotEmpty()) {
                 item { Centered { SectionTitle(stringResource(R.string.section_connected)) } }
                 itemsIndexed(connected, key = { _, info -> info.id.name }) { index, info ->
                     Centered {
-                        ConnectedItem(info, state.usage[info.id], groupShape(index, connected.size)) {
+                        ConnectedItem(
+                            info, state.usage[info.id], state.server?.takeIf { state.accounts[info.id]?.fromServer == true },
+                            groupShape(index, connected.size),
+                        ) {
                             onOpenProvider(info.id)
                         }
                     }
                 }
             }
-            providerGroup(R.string.section_available, available, onOpenProvider)
-            providerGroup(R.string.section_unavailable, unavailable, onOpenProvider)
+            if (state.server == null) {
+                providerGroup(R.string.section_own_key, own, state, onOpenProvider)
+                providerGroup(R.string.section_server_only, serverOnly, state, onOpenProvider)
+            } else {
+                providerGroup(R.string.section_more, serverOnly + own, state, onOpenProvider)
+            }
         }
     }
 
     openProvider?.let { id ->
         key(id) {
-            ProviderSheet(app, Providers[id], state.accounts[id], state.usage[id], onDismiss = { onOpenProvider(null) })
+            ProviderSheet(
+                app, Providers[id], state,
+                onOpenServer = {
+                    onOpenProvider(null)
+                    onOpenServer(ServerSetup())
+                },
+                onDismiss = { onOpenProvider(null) },
+            )
+        }
+    }
+    openServer?.let { setup ->
+        key(setup) {
+            ServerSheet(app, setup, state.server, state.accounts.values.count { it.fromServer }, onDismiss = { onOpenServer(null) })
         }
     }
 }
@@ -151,12 +175,13 @@ fun SettingsScreen(
 private fun LazyListScope.providerGroup(
     title: Int,
     providers: List<ProviderInfo>,
+    state: AppState,
     onOpen: (ProviderId) -> Unit,
 ) {
     if (providers.isEmpty()) return
     item { Centered { SectionTitle(stringResource(title)) } }
     itemsIndexed(providers, key = { _, info -> info.id.name }) { index, info ->
-        Centered { ProviderItem(info, groupShape(index, providers.size)) { onOpen(info.id) } }
+        Centered { ProviderItem(info, state.server?.missing?.get(info.id), groupShape(index, providers.size)) { onOpen(info.id) } }
     }
 }
 
@@ -178,12 +203,17 @@ private fun RefreshAction(refreshing: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ItemSurface(shape: RoundedCornerShape, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun ItemSurface(
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable () -> Unit,
+) {
     Surface(
         onClick,
         Modifier.fillMaxWidth(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = color,
         content = content,
     )
 }
@@ -257,7 +287,14 @@ private fun AddWidgetRow(modifier: Modifier, onAdd: (WidgetKind) -> Unit) {
 }
 
 @Composable
-private fun ConnectedItem(info: ProviderInfo, record: UsageRecord?, shape: RoundedCornerShape, onClick: () -> Unit) {
+private fun ConnectedItem(
+    info: ProviderInfo,
+    record: UsageRecord?,
+    /** The server, when it is where this provider comes from. */
+    server: Server?,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     ItemSurface(shape, onClick) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -265,12 +302,14 @@ private fun ConnectedItem(info: ProviderInfo, record: UsageRecord?, shape: Round
                 Monogram(info)
                 Column(Modifier.weight(1f)) {
                     Text(info.name, style = MaterialTheme.typography.titleMedium)
-                    val error = record?.error
+                    // What is wrong with the server itself is said once, on the server.
+                    val problem = if (server?.error == null) problem(record, fromServer = server != null)
+                    else record?.fetchedAt?.takeIf { it > 0 }?.let { stringResource(R.string.status_failed_from, Formats(context).time(it)) }
+                        ?: stringResource(R.string.status_failed)
                     Text(
-                        if (error != null) stringResource(errorText(error))
-                        else record?.let { Formats(context).updated(it.fetchedAt) }.orEmpty(),
+                        problem ?: record?.let { Formats(context).updated(it.fetchedAt) }.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.run { if (error != null) this.error else onSurfaceVariant },
+                        color = MaterialTheme.colorScheme.run { if (problem != null) error else onSurfaceVariant },
                     )
                 }
                 Chevron()
@@ -280,19 +319,55 @@ private fun ConnectedItem(info: ProviderInfo, record: UsageRecord?, shape: Round
     }
 }
 
+/** The default way to connect, so it stands out until it is set up. */
 @Composable
-private fun ProviderItem(info: ProviderInfo, shape: RoundedCornerShape, onClick: () -> Unit) {
+private fun ServerItem(server: Server?, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val problem = server?.error?.let { stringResource(serverErrorText(it)) }
+    ItemSurface(groupShape(0, 1), onClick, if (server == null) colors.primaryContainer else colors.surfaceContainer) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ServerGlyph(connected = server != null)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    server?.url?.substringAfter("://") ?: stringResource(R.string.server_set_up),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    problem ?: server?.let { Formats(context).updated(it.fetchedAt) } ?: stringResource(R.string.server_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = when {
+                        problem != null -> colors.error
+                        server == null -> colors.onPrimaryContainer
+                        else -> colors.onSurfaceVariant
+                    },
+                )
+            }
+            Chevron()
+        }
+    }
+}
+
+/** [reason] is why the server doesn't have it. */
+@Composable
+private fun ProviderItem(info: ProviderInfo, reason: String?, shape: RoundedCornerShape, onClick: () -> Unit) {
     ItemSurface(shape, onClick) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Monogram(info, enabled = info.route != Route.NONE)
+            Monogram(info, enabled = info.adapter != null)
             Column(Modifier.weight(1f)) {
                 Text(info.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(routeText(info.route)),
+                    reason ?: stringResource(routeText(info.route)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -314,5 +389,5 @@ private fun Chevron() {
 fun routeText(route: Route): Int = when (route) {
     Route.OFFICIAL -> R.string.route_official
     Route.UNOFFICIAL -> R.string.route_unofficial
-    Route.NONE -> R.string.route_none
+    Route.SERVER_ONLY -> R.string.route_server_only
 }

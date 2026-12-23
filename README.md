@@ -6,34 +6,46 @@ Home screen widgets that show how much of your AI subscriptions you have used. A
 - **Bar:** one provider as a bar. Make it taller to see all of its limits.
 - **List:** several providers, one bar each.
 
-Each widget has its own theme (Material or Glass), background color, transparency, limit to show and refresh interval. The app is one screen where you connect providers and add or edit widgets.
+Each widget has its own theme (Material or Glass), background color, transparency, limit to show and refresh interval. The app is one screen where you connect your providers and add or edit widgets.
 
-## Providers
+## Connect your providers
+
+The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all nine providers, and the app gets everything with one request.
+
+```bash
+cd companion
+npm install
+npm start
+```
+
+Without a computer that is always on, you can give the app an API key for five of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
 
 AI Glances shows only what a provider reports. It never estimates a percentage.
 
-| Provider | How it connects | What it shows |
-|---|---|---|
-| GitHub Copilot | GitHub token with "Plan: read", [official API](https://docs.github.com/en/rest/billing/usage) | AI credits used this month. A percentage once you enter your plan's allowance, which GitHub doesn't report. Only for plans you pay for yourself. |
-| OpenCode Go | API key, [official API](https://opencode.ai/docs/go/) | 5-hour, weekly and monthly limits |
-| DeepSeek | API key, [official API](https://api-docs.deepseek.com/api/get-user-balance) | Balance. DeepSeek is pay as you go and has no limits to show. |
-| Command Code | API key, unofficial: the address its own command line app uses | 5-hour, weekly and monthly limits |
-| Z.ai | API key, unofficial: the address its own usage plugin uses | 5-hour and weekly limits, and others when your plan has them |
-| Claude | Not possible yet | Anthropic doesn't let other apps use a Claude sign-in, and no API key can read plan limits. |
-| ChatGPT | Not possible yet | OpenAI's sign-in for other apps doesn't include plan limits. |
-| Antigravity | Not possible yet | Google's terms don't allow its sign-in in other apps, and there is no API key for the quota. |
-| Meta Muse Code | Not possible yet | Meta's terms limit the subscription key to Muse Code itself. |
+| Provider | Companion server | API key in the app | What it shows |
+|---|---|---|---|
+| Claude | Yes, through Claude Code | No: Anthropic doesn't let other apps use a Claude sign-in, and no API key can read plan limits. | 5-hour and weekly limits |
+| ChatGPT | Yes, through Codex | No: OpenAI's sign-in for other apps doesn't include plan limits. | The limits of your plan, like 5-hour and weekly |
+| Antigravity | Yes, through its CLI | No: Google's terms don't allow its sign-in in other apps, and there is no API key for the quota. | 5-hour and weekly limits for each group of models |
+| Meta Muse Code | Yes, through its CLI | No: Meta's terms limit the subscription key to Muse Code itself. | 5-hour and weekly limits |
+| GitHub Copilot | Yes | Yes, [official API](https://docs.github.com/en/rest/billing/usage). A token with "Plan: read". | AI credits used this month. A percentage once you enter your plan's allowance, which GitHub doesn't report. Only for plans you pay for yourself. |
+| OpenCode Go | Yes | Yes, [official API](https://opencode.ai/docs/go/) | 5-hour, weekly and monthly limits |
+| DeepSeek | Yes | Yes, [official API](https://api-docs.deepseek.com/api/get-user-balance) | Balance. DeepSeek is pay as you go and has no limits to show. |
+| Command Code | Yes | Yes, unofficial: the address its own command line app uses | 5-hour, weekly and monthly limits |
+| Z.ai | Yes | Yes, unofficial: the address its own usage plugin uses | 5-hour and weekly limits, and others when your plan has them |
 
 The app says the same on each provider's screen. Unofficial addresses can change or stop working at any time. The routes and terms were checked in December 2026.
 
 ## Your keys
 
-Keys are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider. There is no AI Glances server.
+Keys and the server's token are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider or to your server. Nothing goes to us: the companion server is yours.
+
+The app talks to providers over HTTPS only. For your own server it also accepts plain HTTP, but only at a private address: this device, a home network, or a VPN. Android can't limit plain HTTP to an address that you type in, so it is allowed in the app's network settings and the app itself checks the address before every request. [What plain HTTP means for you](companion/README.md#plain-http).
 
 ## Battery
 
 - One background job serves all widgets, at the shortest interval among them (15 minutes to 6 hours). Android runs it together with other apps' work.
-- Widgets that show the same provider share one request.
+- Widgets that show the same provider share one request, and all providers from your server share one.
 - The interval doubles while battery saver is on.
 - Nothing runs when there are no widgets.
 - The refresh button on a widget updates it right away.
@@ -60,15 +72,22 @@ adb shell am start -n net.ramadas.aiglances/.DemoActivity
 
 To leave it, clear the app's data.
 
+It can also use a companion server with made-up figures. On an emulator, after `npm start -- --demo`:
+
+```bash
+adb shell am start -n net.ramadas.aiglances/.DemoActivity --es url http://10.0.2.2:8377 --es token <token>
+```
+
 ### Screenshots
 
-`./gradlew :app:connectedDebugAndroidTest` drives the demo on a device or emulator, places every widget on the home screen and saves screenshots. On GitHub Actions it runs when this test changes, or when you start the "Android screenshots" workflow by hand.
+`./gradlew :app:connectedDebugAndroidTest` drives the demo on a device or emulator, places every widget on the home screen and saves screenshots. [`android-screenshots.sh`](.github/scripts/android-screenshots.sh) also starts a companion server for it. On GitHub Actions it runs when this test changes, or when you start the "Android screenshots" workflow by hand.
 
 ## Add a provider
 
 1. Add it to `ProviderId` in `data/Models.kt`.
 2. Write a `UsageAdapter` in `providers/` that turns the provider's answer into a `UsageReport`, with tests for its response shapes.
 3. Describe it in `providers/ProviderInfo.kt`, with an honest note about where the figures come from.
+4. Add it to the [companion server](companion/README.md#development) too.
 
 ## License
 

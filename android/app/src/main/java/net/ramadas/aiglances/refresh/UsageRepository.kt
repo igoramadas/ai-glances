@@ -17,15 +17,21 @@ import net.ramadas.aiglances.data.AppState
 import net.ramadas.aiglances.data.CredentialStore
 import net.ramadas.aiglances.data.Http
 import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.Server
 import net.ramadas.aiglances.data.UsageError
 import net.ramadas.aiglances.data.UsageException
 import net.ramadas.aiglances.data.UsageRecord
 import net.ramadas.aiglances.data.UsageReport
+import net.ramadas.aiglances.data.keyName
+import net.ramadas.aiglances.providers.CompanionServer
 import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.providers.UsageAdapter
 import net.ramadas.aiglances.providers.UsageRequest
 
-/** Connects providers and keeps one shared reading per provider, however many widgets show it. */
+/**
+ * Connects providers and the companion server, and keeps one shared reading per provider, however many widgets show it.
+ * A key the user added for a provider wins over the server.
+ */
 class UsageRepository(
     private val store: DataStore<AppState>,
     private val credentials: CredentialStore,
@@ -36,22 +42,31 @@ class UsageRepository(
     private val adapter: (ProviderId) -> UsageAdapter? = { Providers[it].adapter },
 ) {
     private val lock = Mutex()
-    private val running = mutableMapOf<ProviderId, Deferred<Unit>>()
+
+    /** The server is asked for all its providers at once, under the name null. */
+    private val running = mutableMapOf<ProviderId?, Deferred<Unit>>()
 
     private val _refreshing = MutableStateFlow(emptySet<ProviderId>())
     val refreshing: StateFlow<Set<ProviderId>> = _refreshing.asStateFlow()
 
     /**
      * Refreshes [ids] and returns when all are done. A provider that is already being refreshed is not asked twice;
-     * this call waits for that answer instead.
+     * this call waits for that answer instead. One request covers all providers that come from the server.
      */
     suspend fun refresh(ids: Collection<ProviderId>) {
-        lock.withLock {
-            ids.distinct().map { id ->
-                running[id]?.takeIf { it.isActive } ?: scope.async { refreshOne(id) }.also { running[id] = it }
-            }
-        }.awaitAll()
+        val accounts = store.data.first().accounts
+        start(ids.map { id -> id.takeUnless { accounts[it]?.fromServer == true } })
     }
+
+    /** Asks the server, also when none of its providers is connected yet. */
+    suspend fun refreshServer() = start(listOf(null))
+
+    private suspend fun start(names: List<ProviderId?>) = lock.withLock {
+        names.distinct().map { id ->
+            running[id]?.takeIf { it.isActive }
+                ?: scope.async { if (id == null) askServer() else refreshOne(id) }.also { running[id] = it }
+        }
+    }.awaitAll()
 
     /** Checks [key] with the provider and saves it only when it works. Returns what went wrong, or null. */
     suspend fun connect(id: ProviderId, key: String, monthlyAllowance: Int?): UsageError? {
@@ -62,7 +77,7 @@ class UsageRepository(
         } catch (e: UsageException) {
             return e.error
         }
-        credentials.set(id, key)
+        credentials.set(id.keyName, key)
         store.updateData {
             it.copy(
                 accounts = it.accounts + (id to Account(connectedAt = time, monthlyAllowance = monthlyAllowance)),
@@ -72,9 +87,57 @@ class UsageRepository(
         return null
     }
 
+    /** Deletes the key for [id]. The server takes over when it has this provider. */
     suspend fun disconnect(id: ProviderId) {
-        credentials.remove(id)
-        store.updateData { it.copy(accounts = it.accounts - id, usage = it.usage - id) }
+        credentials.remove(id.keyName)
+        val state = store.updateData { it.copy(accounts = it.accounts - id, usage = it.usage - id) }
+        if (state.server != null) refreshServer()
+    }
+
+    /** Checks the server at [url] and saves it only when it answers. Returns what went wrong, or null. */
+    suspend fun connectServer(url: String, token: String): UsageError? {
+        if (!isOnline()) return UsageError.OFFLINE
+        val time = now()
+        val readings = try {
+            CompanionServer.fetch(url, token, time, http)
+        } catch (e: UsageException) {
+            return e.error
+        }
+        val server = Server(url, connectedAt = time)
+        store.data.first().server?.let { credentials.remove(it.keyName) }
+        credentials.set(server.keyName, token)
+        store.updateData { it.copy(server = server).withServerReadings(readings, time) }
+        return null
+    }
+
+    suspend fun disconnectServer() {
+        store.data.first().server?.let { credentials.remove(it.keyName) }
+        store.updateData { it.copy(server = null).withoutServerAccounts() }
+    }
+
+    private suspend fun askServer() {
+        val state = store.data.first()
+        val server = state.server ?: return
+        val ids = state.accounts.filterValues { it.fromServer }.keys + server.missing.keys
+        _refreshing.update { it + ids }
+        try {
+            val time = now()
+            val outcome = runCatching {
+                if (!isOnline()) throw UsageException(UsageError.OFFLINE)
+                val token = credentials.get(server.keyName) ?: throw UsageException(UsageError.SIGN_IN)
+                CompanionServer.fetch(server.url, token, time, http)
+            }
+            val failure = outcome.exceptionOrNull()
+            if (failure != null && failure !is UsageException) throw failure
+            store.updateData {
+                // The server was disconnected or replaced while this ran.
+                if (it.server?.connectedAt != server.connectedAt) return@updateData it
+                outcome.getOrNull()?.let { readings -> it.withServerReadings(readings, time) }
+                    ?: it.withServerFailure((failure as UsageException).error, time)
+            }
+        } finally {
+            _refreshing.update { it - ids }
+        }
     }
 
     private suspend fun refreshOne(id: ProviderId) {
@@ -101,7 +164,7 @@ class UsageRepository(
 
     private suspend fun fetch(id: ProviderId, account: Account, identity: String?, time: Long): UsageReport {
         if (!isOnline()) throw UsageException(UsageError.OFFLINE)
-        val key = credentials.get(id) ?: throw UsageException(UsageError.SIGN_IN)
+        val key = credentials.get(id.keyName) ?: throw UsageException(UsageError.SIGN_IN)
         return adapter(id)!!.fetch(UsageRequest(key, time, identity, account.monthlyAllowance), http)
     }
 

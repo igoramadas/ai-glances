@@ -51,6 +51,15 @@ class WidgetContentTest {
     }
 
     @Test
+    fun `the limit for the whole plan leads its window, and else the fullest`() {
+        val opus = weekly.copy(percent = 90.0, scope = "Opus")
+        assertEquals(weekly, listOf(fiveHour, opus, weekly).leadBy(UsageWindow.WEEKLY).first())
+        assertEquals(opus, listOf(fiveHour, weekly, opus).leadBy(null).first())
+        val gemini = weekly.copy(percent = 20.0, scope = "Gemini")
+        assertEquals(opus, listOf(gemini, opus).leadBy(UsageWindow.WEEKLY).first())
+    }
+
+    @Test
     fun `a balance needs no percentage`() {
         val balance = Meter(UsageWindow.BALANCE, amount = Amount(12.4, "USD"))
         val content = content(record(1, null, balance))

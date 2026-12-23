@@ -22,6 +22,8 @@ data class Meter(
     val resetsAt: Long? = null,
     /** A separate allowance for tools (z.ai's MCP calls), not the main plan limit. */
     val toolsOnly: Boolean = false,
+    /** What the limit covers when that isn't the whole plan, like a group of models. */
+    val scope: String? = null,
 )
 
 /**
@@ -46,6 +48,12 @@ enum class UsageError {
 
     /** The answer had a shape this version doesn't know. */
     UNREADABLE,
+
+    /** Something has to be fixed on the companion server; [UsageRecord.message] says what. */
+    ON_SERVER,
+
+    /** Plain HTTP to an address outside private networks, which the app doesn't use. */
+    INSECURE,
 }
 
 class UsageException(val error: UsageError, val retryAfterMillis: Long? = null) : Exception(error.name)
@@ -58,14 +66,31 @@ data class UsageRecord(
     val attemptedAt: Long = 0,
     val error: UsageError? = null,
     val retryAt: Long = 0,
+    /** The companion server's own words about [error]. */
+    val message: String? = null,
 )
 
-/** A connected provider. The key itself is in [CredentialStore]. */
+/** A connected provider. Its key, if it has one, is in [CredentialStore]. */
 @Serializable
 data class Account(
     val connectedAt: Long,
     /** Monthly allowance typed in by the user, for providers that report use but no limit. */
     val monthlyAllowance: Int? = null,
+    /** Read by the companion server, not with a key on this device. */
+    val fromServer: Boolean = false,
+)
+
+/** The connected companion server. Its token is in [CredentialStore]. */
+@Serializable
+data class Server(
+    val url: String,
+    val connectedAt: Long,
+    /** The last time it was asked, and the last time it answered. */
+    val attemptedAt: Long = 0,
+    val fetchedAt: Long = 0,
+    val error: UsageError? = null,
+    /** Providers that aren't set up on the server, with its reason. */
+    val missing: Map<ProviderId, String> = emptyMap(),
 )
 
 @Serializable
@@ -108,6 +133,7 @@ data class AppState(
     val usage: Map<ProviderId, UsageRecord> = emptyMap(),
     /** Keyed by app widget ID. */
     val widgets: Map<Int, WidgetConfig> = emptyMap(),
+    val server: Server? = null,
 ) {
     /** What a widget shows before it was set up: the first connected provider, or all of them in a list. */
     fun defaultConfig(kind: WidgetKind): WidgetConfig {

@@ -1,0 +1,16 @@
+[Unit]
+Description=AI Glances companion server
+After=network-online.target
+
+[Service]
+# Change both paths to yours. "command -v node" shows where Node.js is.
+WorkingDirectory=%h/ai-glances/companion
+ExecStart=/usr/bin/node src/main.ts
+Restart=on-failure
+RestartSec=10
+
+# Neither the server nor the command line tools need more rights.
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

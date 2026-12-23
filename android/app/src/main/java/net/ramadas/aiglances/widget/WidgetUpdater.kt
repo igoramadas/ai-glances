@@ -29,7 +29,7 @@ class WidgetUpdater(private val app: App) {
             val kind = kindOf(id) ?: return@forEach
             val config = state.widgets[id] ?: state.defaultConfig(kind)
             val content = widgetContent(state, config, app.jobs.isBatterySaver, now)
-            val actions = WidgetActions(openIntent(id, content), refreshIntent(id))
+            val actions = WidgetActions(openIntent(id, content, state), refreshIntent(id))
             // One layout for each size the launcher may use (portrait and landscape), so rotating needs no update.
             manager.updateAppWidget(
                 id,
@@ -69,10 +69,11 @@ class WidgetUpdater(private val app: App) {
     }
 
     /** A tap opens what helps most: the sign-in when that is needed, the editor when nothing is chosen, else the app. */
-    private fun openIntent(id: Int, content: List<ProviderContent>): PendingIntent {
+    private fun openIntent(id: Int, content: List<ProviderContent>, state: AppState): PendingIntent {
         val broken = content.firstOrNull { it.status == Status.SIGN_IN || it.status == Status.NOT_CONNECTED }
         val intent = when {
             content.isEmpty() -> WidgetEditorActivity.edit(app, id)
+            broken != null && state.accounts[broken.provider]?.fromServer == true -> MainActivity.serverIntent(app)
             broken != null -> MainActivity.intent(app, broken.provider)
             else -> MainActivity.intent(app)
         }

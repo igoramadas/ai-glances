@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +26,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.Meter
 import net.ramadas.aiglances.data.UsageError
+import net.ramadas.aiglances.data.UsageRecord
 import net.ramadas.aiglances.data.WidgetKind
 import net.ramadas.aiglances.providers.ProviderInfo
 import net.ramadas.aiglances.widget.WidgetPalette
@@ -68,6 +72,21 @@ fun Monogram(info: ProviderInfo, enabled: Boolean = true, size: Dp = 40.dp) {
             info.monogram,
             style = MaterialTheme.typography.titleSmall,
             color = if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+fun ServerGlyph(connected: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(40.dp).background(if (connected) colors.primaryContainer else colors.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_server),
+            contentDescription = null,
+            tint = if (connected) colors.onPrimaryContainer else colors.onPrimary,
         )
     }
 }
@@ -156,12 +175,27 @@ fun KindGlyph(kind: WidgetKind, modifier: Modifier = Modifier) {
     }
 }
 
+/** Why a provider can't be refreshed, or null. The server's own words come first: it knows what has to be fixed there. */
+@Composable
+fun problem(record: UsageRecord?, fromServer: Boolean): String? = record?.error?.let { error ->
+    record.message ?: stringResource(if (fromServer) serverErrorText(error) else errorText(error))
+}
+
+/** Why the companion server itself gave no answer. */
+fun serverErrorText(error: UsageError): Int = when (error) {
+    UsageError.SIGN_IN -> R.string.server_error_sign_in
+    UsageError.OFFLINE -> R.string.error_offline
+    UsageError.INSECURE -> R.string.server_error_insecure
+    UsageError.NO_ACCESS, UsageError.UNREADABLE -> R.string.server_error_unreadable
+    UsageError.RATE_LIMITED, UsageError.UNAVAILABLE, UsageError.ON_SERVER -> R.string.server_error_unavailable
+}
+
 fun errorText(error: UsageError): Int = when (error) {
     UsageError.SIGN_IN -> R.string.error_sign_in
     UsageError.NO_ACCESS -> R.string.error_no_access
     UsageError.RATE_LIMITED -> R.string.error_rate_limited
     UsageError.OFFLINE -> R.string.error_offline
-    UsageError.UNAVAILABLE -> R.string.error_unavailable
+    UsageError.UNAVAILABLE, UsageError.ON_SERVER, UsageError.INSECURE -> R.string.error_unavailable
     UsageError.UNREADABLE -> R.string.error_unreadable
 }
 

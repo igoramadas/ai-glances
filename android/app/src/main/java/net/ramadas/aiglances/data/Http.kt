@@ -9,6 +9,7 @@ import net.ramadas.aiglances.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 
 class HttpResult(val status: Int, val body: String, val retryAfterSeconds: Long? = null)
@@ -18,15 +19,26 @@ fun interface Http {
     suspend fun get(url: String, headers: Map<String, String>): HttpResult
 }
 
-/** Plain platform HTTP. Redirects are not followed, so a key can't end up at another host. */
+/** Plain HTTP was refused, because the address is outside private networks. */
+class CleartextException : IOException("Plain HTTP is only for private networks")
+
+/** Platform HTTP. Redirects are not followed, so a key can't end up at another host. */
 object PlatformHttp : Http {
-    private const val TIMEOUT = 15_000
+    /** Shorter than reading: away from home, a server on the home network doesn't answer at all. */
+    private const val CONNECT_TIMEOUT = 8_000
+    private const val READ_TIMEOUT = 15_000
     private const val MAX_BODY = 1_000_000
 
     override suspend fun get(url: String, headers: Map<String, String>): HttpResult = runInterruptible(Dispatchers.IO) {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = TIMEOUT
-        connection.readTimeout = TIMEOUT
+        val target = URL(url)
+        // Android can only allow plain HTTP for names known in advance (see network_security_config.xml), so the limit
+        // to private networks is here. It is checked every time, because a name can move to another address.
+        if (target.protocol != "https" && !InetAddress.getAllByName(target.host.trim('[', ']')).all { it.isPrivate }) {
+            throw CleartextException()
+        }
+        val connection = target.openConnection() as HttpURLConnection
+        connection.connectTimeout = CONNECT_TIMEOUT
+        connection.readTimeout = READ_TIMEOUT
         connection.instanceFollowRedirects = false
         connection.useCaches = false
         headers.forEach(connection::setRequestProperty)
@@ -62,6 +74,8 @@ suspend fun Http.getJson(url: String, key: String, headers: Map<String, String> 
                 "User-Agent" to "AIGlances/${BuildConfig.VERSION_NAME}",
             ) + headers,
         )
+    } catch (_: CleartextException) {
+        throw UsageException(UsageError.INSECURE)
     } catch (_: IOException) {
         throw UsageException(UsageError.UNAVAILABLE)
     }
