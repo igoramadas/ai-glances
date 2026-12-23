@@ -1,0 +1,85 @@
+import { createRun } from "./command.ts"
+import { configFolder, ConfigError, loadConfig, type Config } from "./config.ts"
+import { readDemo } from "./demo.ts"
+import { httpUrl, isLoopback, isPrivate, localAddresses } from "./network.ts"
+import { createUsageServer } from "./server.ts"
+import type { Limit } from "./types.ts"
+import { createRead, Usage } from "./usage.ts"
+
+const HELP = `Usage: node src/main.ts [command]
+
+  (none)   Start the server
+  --demo   Start the server with made-up figures
+  link     Show the address and token for the app, with a QR code
+  check    Read every provider once and show the result
+`
+
+const folder = configFolder()
+const createUsage = (config: Config) => new Usage(createRead(config, createRun(folder), fetch), config.cacheMinutes)
+
+function serve(config: Config, demo: boolean): void {
+  const usage = demo ? new Usage(readDemo, config.cacheMinutes) : createUsage(config)
+  const server = createUsageServer(config.token, () => usage.get())
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    console.error(`Can't listen on ${httpUrl(config.host, config.port)}: ${error.code}`)
+    process.exit(1)
+  })
+  server.listen(config.port, config.host, () => {
+    console.log(`Listening on ${httpUrl(config.host, config.port)}${demo ? " with made-up figures" : ""}. "npm run link" connects the app.`)
+    if (!isLoopback(config.host) && !isPrivate(config.host)) {
+      console.warn("Warning: this address may be reachable from the internet, and HTTP is not encrypted. See the README.")
+    }
+  })
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      server.close(() => process.exit(0))
+      server.closeAllConnections()
+    })
+  }
+}
+
+/** The only place that shows the token, because someone at the terminal asked for it. */
+async function link(config: Config): Promise<void> {
+  const everywhere = config.host === "0.0.0.0" || config.host === "::"
+  const url = config.url ?? httpUrl(everywhere ? (localAddresses()[0] ?? config.host) : config.host, config.port)
+  const { renderUnicodeCompact } = await import("uqr")
+  const code = renderUnicodeCompact(`aiglances://server?${new URLSearchParams({ url, token: config.token })}`, { border: 2 })
+  // White on black, whatever the terminal's colors: some cameras can't read an inverted code.
+  console.log(code.split("\n").map((line) => `\x1b[97;40m${line}\x1b[0m`).join("\n"))
+  console.log(`\nAddress  ${url}\nToken    ${config.token}\n`)
+  console.log("Scan the code with the phone's camera, or type both into AI Glances. Anyone with the token can read your usage.")
+  if (isLoopback(new URL(url).hostname)) {
+    console.warn(`\nA phone can't reach ${url}. Set "host" or "url" in ${folder}/config.json first, see the README.`)
+  }
+}
+
+async function check(config: Config): Promise<void> {
+  const { providers } = await createUsage(config).get()
+  for (const { name, limits, error } of providers) {
+    console.log(`${name.padEnd(16)}${error ? `${error.code}: ${error.message}` : limits.map(summary).join(", ")}`)
+  }
+  // A slow command may still be running.
+  process.exit(0)
+}
+
+function summary({ window, usedPercent, amount, scope, toolsOnly }: Limit): string {
+  const figure = usedPercent !== null ? `${Math.round(usedPercent)}%` : `${amount?.value} ${amount?.unit} ${amount?.kind}`
+  return [scope, toolsOnly ? "tools" : null, window, figure].filter(Boolean).join(" ")
+}
+
+const [command, ...rest] = process.argv.slice(2)
+try {
+  if (rest.length > 0 || (command && !["--demo", "link", "check"].includes(command))) {
+    console.log(HELP)
+    process.exitCode = command === "--help" ? 0 : 1
+  } else {
+    const config = await loadConfig(folder)
+    if (command === "link") await link(config)
+    else if (command === "check") await check(config)
+    else serve(config, command === "--demo")
+  }
+} catch (error) {
+  if (!(error instanceof ConfigError)) throw error
+  console.error(error.message)
+  process.exitCode = 1
+}
