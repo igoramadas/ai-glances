@@ -213,7 +213,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.row_badge, badge)
         if (space < 0) {
             setViewLayoutWidth(
-                R.id.row_name, width - textWidth(value, 14f, bold = true) - GAPS, TypedValue.COMPLEX_UNIT_DIP,
+                R.id.row_name,
+                (width - textWidth(value, 14f, bold = true) - GAPS).coerceAtLeast(0f),
+                TypedValue.COMPLEX_UNIT_DIP,
             )
         }
         if (named) {
