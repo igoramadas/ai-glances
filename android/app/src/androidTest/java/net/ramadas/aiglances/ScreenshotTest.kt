@@ -123,10 +123,17 @@ class ScreenshotTest {
         save("settings-with-widgets")
     }
 
-    /** The first press shows the page that was open last, the second goes to the first page. */
-    private fun firstPage() = repeat(2) {
+    /**
+     * The one without widgets. The launcher first returns to the page that was open last, and it ignores the button for
+     * a while after its colors changed.
+     */
+    private fun firstPage() {
         device.pressHome()
-        SystemClock.sleep(1_500)
+        waitUntil("The first home screen page didn't show") {
+            SystemClock.sleep(2_000)
+            !device.hasObject(By.desc("Refresh")).also { if (it) device.pressHome() }
+        }
+        SystemClock.sleep(1_000)
     }
 
     private fun nextPage() {
