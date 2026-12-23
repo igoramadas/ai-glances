@@ -56,16 +56,22 @@ export class Usage {
     this.maxWait = maxWait
   }
 
-  async get(): Promise<UsageResponse> {
+  /** Waits at most [maxWait] for new figures, then answers with the last ones. */
+  async get(maxWait = this.maxWait): Promise<UsageResponse> {
     const running = [...this.entries].map(([id, entry]) => this.refresh(id, entry))
     let timer: NodeJS.Timeout | undefined
-    await Promise.race([Promise.all(running), new Promise((resolve) => (timer = setTimeout(resolve, this.maxWait)))])
+    await Promise.race([Promise.all(running), new Promise((resolve) => (timer = setTimeout(resolve, maxWait)))])
     clearTimeout(timer)
     return {
       version: API_VERSION,
       generatedAt: new Date(this.now()).toISOString(),
       providers: [...this.entries].map(([id, entry]) => describe(id, entry)),
     }
+  }
+
+  /** The providers that are being read right now. */
+  get reading(): ProviderId[] {
+    return [...this.entries].filter(([, { running }]) => running !== null).map(([id]) => id)
   }
 
   private refresh(id: ProviderId, entry: Entry): Promise<void> {
