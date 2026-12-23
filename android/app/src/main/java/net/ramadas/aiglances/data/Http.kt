@@ -52,6 +52,7 @@ private val json = Json { ignoreUnknownKeys = true }
 
 /** Gets [url] with [key] as the bearer token, turning every failure into a [UsageException]. */
 suspend fun Http.getJson(url: String, key: String, headers: Map<String, String> = emptyMap()): JsonObject {
+    if (key.isEmpty() || key.any { it !in '\u0021'..'\u007e' }) throw UsageException(UsageError.SIGN_IN)
     val result = try {
         get(
             url,

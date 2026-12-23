@@ -98,6 +98,19 @@ class AdaptersTest {
         }
     }
 
+    @Test
+    fun `keys with invalid header characters are rejected before reaching the network`() {
+        var calls = 0
+        val http = Http { _, _ -> calls++; HttpResult(200, "{}") }
+        listOf("", "sk-abc\ndef", "sk-abc…", "Bearer sk-abc").forEach { badKey ->
+            assertEquals(
+                UsageError.SIGN_IN,
+                failure { runBlocking { OpenCodeGo.fetch(UsageRequest(badKey, millis("2026-12-23T12:00:00Z")), http) } },
+            )
+        }
+        assertEquals(0, calls)
+    }
+
     // DeepSeek: https://api-docs.deepseek.com/api/get-user-balance
 
     @Test
