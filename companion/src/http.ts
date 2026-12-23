@@ -5,16 +5,29 @@ const TIMEOUT_MS = 15_000
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
-/** Gets JSON with [key] as the bearer token. Redirects are refused, so a key can't end up at another host. */
+/** Gets JSON with [key] as the bearer token. */
 export async function getJson(fetch: Fetch, url: string, key: string, headers: Record<string, string> = {}): Promise<Json> {
   // Anything else can't be sent in a header.
-  if (!/^[\x21-\x7e]+$/.test(key)) throw keyRejected()
+  if (!isSendable(key)) throw keyRejected()
+  return requestJson(fetch, url, { headers: { authorization: `Bearer ${key}`, ...headers } })
+}
+
+/** Posts [body], for a provider that reads the key from there. */
+export const postJson = (fetch: Fetch, url: string, body: Json): Promise<Json> =>
+  requestJson(fetch, url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+
+/** Whether [key] has only characters a key can have. */
+export const isSendable = (key: string): boolean => /^[\x21-\x7e]+$/.test(key)
+
+/** Redirects are refused, so a key can't end up at another host. */
+async function requestJson(fetch: Fetch, url: string, init: RequestInit & { headers: Record<string, string> }): Promise<Json> {
   let status: number
   let retryAfter: number
   let body: string
   try {
     const response = await fetch(url, {
-      headers: { authorization: `Bearer ${key}`, accept: "application/json", "user-agent": "AIGlances-companion", ...headers },
+      ...init,
+      headers: { accept: "application/json", "user-agent": "AIGlances-companion", ...init.headers },
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
