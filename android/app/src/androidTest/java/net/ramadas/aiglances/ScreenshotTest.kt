@@ -62,6 +62,8 @@ class ScreenshotTest {
 
     @Test
     fun appScreens() {
+        // A new emulator only gets its dynamic colors once a wallpaper is set.
+        wallpaper(dark = false)
         for (night in listOf(false, true)) {
             device.executeShellCommand("cmd uimode night " + if (night) "yes" else "no")
             val suffix = if (night) "-dark" else ""
@@ -79,6 +81,7 @@ class ScreenshotTest {
             save("editor-square$suffix")
             open(WidgetEditorActivity.create(app, WidgetKind.LIST))
             scrollTo("Glass").click()
+            SystemClock.sleep(1_000)
             save("editor-list-glass$suffix")
         }
     }
@@ -102,16 +105,15 @@ class ScreenshotTest {
 
         for (dark in listOf(false, true)) {
             wallpaper(dark)
-            device.pressHome()
-            device.waitForIdle()
+            firstPage()
             repeat(PAGES) { page ->
-                SystemClock.sleep(1_500)
                 save("home-" + (if (dark) "dark" else "light") + "-${page + 1}")
-                device.swipe(device.displayWidth * 9 / 10, device.displayHeight / 2, device.displayWidth / 10, device.displayHeight / 2, 20)
+                nextPage()
             }
         }
 
-        device.pressHome()
+        firstPage()
+        repeat(PAGES) { if (!device.hasObject(By.desc("Refresh"))) nextPage() }
         val tapped = System.currentTimeMillis()
         find(By.desc("Refresh")).click()
         waitUntil("The refresh button did nothing") { state.usage.values.any { it.fetchedAt >= tapped } }
@@ -119,6 +121,18 @@ class ScreenshotTest {
         open(MainActivity.intent(app))
         find(By.textContains("every 30 min"))
         save("settings-with-widgets")
+    }
+
+    /** The first press shows the page that was open last, the second goes to the first page. */
+    private fun firstPage() = repeat(2) {
+        device.pressHome()
+        SystemClock.sleep(1_500)
+    }
+
+    private fun nextPage() {
+        val y = device.displayHeight / 2
+        device.swipe(device.displayWidth * 9 / 10, y, device.displayWidth / 10, y, 20)
+        SystemClock.sleep(1_500)
     }
 
     private fun open(intent: Intent) {
@@ -181,7 +195,7 @@ class ScreenshotTest {
     }
 
     private companion object {
-        /** Enough for six widgets. */
-        const val PAGES = 3
+        /** The default page and enough for six widgets. */
+        const val PAGES = 4
     }
 }
