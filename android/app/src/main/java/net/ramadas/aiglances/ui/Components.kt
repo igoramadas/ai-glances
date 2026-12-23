@@ -99,7 +99,7 @@ fun MeterRow(meter: Meter, modifier: Modifier = Modifier) {
                 progress = { (percent / 100).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(6.dp),
                 color = levelColor(percent),
-                trackColor = MaterialTheme.colorScheme.primaryContainer,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
         }
     }
@@ -116,7 +116,7 @@ private fun levelColor(percent: Double): Color = when {
 @Composable
 fun KindGlyph(kind: WidgetKind, modifier: Modifier = Modifier) {
     val fill = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.primaryContainer
+    val track = MaterialTheme.colorScheme.surfaceVariant
     val pane = MaterialTheme.colorScheme.surface
     Canvas(modifier.size(56.dp, 40.dp)) {
         val unit = size.height / 40f
