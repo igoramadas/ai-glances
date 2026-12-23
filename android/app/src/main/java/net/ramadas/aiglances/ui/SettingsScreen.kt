@@ -1,0 +1,318 @@
+package net.ramadas.aiglances.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import net.ramadas.aiglances.App
+import net.ramadas.aiglances.R
+import net.ramadas.aiglances.data.AppState
+import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.UsageRecord
+import net.ramadas.aiglances.data.WidgetConfig
+import net.ramadas.aiglances.data.WidgetKind
+import net.ramadas.aiglances.data.WidgetTheme
+import net.ramadas.aiglances.providers.ProviderInfo
+import net.ramadas.aiglances.providers.Providers
+import net.ramadas.aiglances.providers.Route
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    app: App,
+    state: AppState,
+    refreshing: Set<ProviderId>,
+    openProvider: ProviderId?,
+    onOpenProvider: (ProviderId?) -> Unit,
+) {
+    val context = LocalContext.current
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val connected = Providers.all.filter { it.id in state.accounts }
+    val available = Providers.all.filter { it.id !in state.accounts && it.route != Route.NONE }
+    val unavailable = Providers.all.filter { it.route == Route.NONE }
+    val widgets = state.widgets.entries.sortedBy { it.key }
+
+    Scaffold(
+        Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            MediumTopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    if (connected.isNotEmpty()) RefreshAction(refreshing.isNotEmpty()) {
+                        app.scope.launch { app.refresh(state.accounts.keys) }
+                    }
+                },
+                scrollBehavior = scroll,
+            )
+        },
+        contentWindowInsets = WindowInsets.safeDrawing,
+    ) { insets ->
+        val direction = LocalLayoutDirection.current
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = insets.calculateStartPadding(direction) + 16.dp,
+                end = insets.calculateEndPadding(direction) + 16.dp,
+                top = insets.calculateTopPadding(),
+                bottom = insets.calculateBottomPadding() + 24.dp,
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item { Centered { SectionTitle(stringResource(R.string.section_widgets)) } }
+            if (widgets.isEmpty()) {
+                item {
+                    Centered {
+                        Text(
+                            stringResource(if (connected.isEmpty()) R.string.connect_first else R.string.no_widgets),
+                            Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            itemsIndexed(widgets, key = { _, entry -> "widget-${entry.key}" }) { index, (id, config) ->
+                Centered {
+                    WidgetItem(config, groupShape(index, widgets.size)) {
+                        context.startActivity(WidgetEditorActivity.edit(context, id))
+                    }
+                }
+            }
+            item {
+                Centered {
+                    AddWidgetRow(Modifier.padding(top = if (widgets.isEmpty()) 0.dp else 12.dp)) {
+                        context.startActivity(WidgetEditorActivity.create(context, it))
+                    }
+                }
+            }
+            if (connected.isNotEmpty()) {
+                item { Centered { SectionTitle(stringResource(R.string.section_connected)) } }
+                itemsIndexed(connected, key = { _, info -> info.id.name }) { index, info ->
+                    Centered {
+                        ConnectedItem(info, state.usage[info.id], groupShape(index, connected.size)) {
+                            onOpenProvider(info.id)
+                        }
+                    }
+                }
+            }
+            providerGroup(R.string.section_available, available, onOpenProvider)
+            providerGroup(R.string.section_unavailable, unavailable, onOpenProvider)
+        }
+    }
+
+    openProvider?.let { id ->
+        key(id) {
+            ProviderSheet(app, Providers[id], state.accounts[id], state.usage[id], onDismiss = { onOpenProvider(null) })
+        }
+    }
+}
+
+private fun LazyListScope.providerGroup(
+    title: Int,
+    providers: List<ProviderInfo>,
+    onOpen: (ProviderId) -> Unit,
+) {
+    if (providers.isEmpty()) return
+    item { Centered { SectionTitle(stringResource(title)) } }
+    itemsIndexed(providers, key = { _, info -> info.id.name }) { index, info ->
+        Centered { ProviderItem(info, groupShape(index, providers.size)) { onOpen(info.id) } }
+    }
+}
+
+/** Keeps lines readable on tablets and in landscape. */
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) { content() }
+}
+
+@Composable
+private fun RefreshAction(refreshing: Boolean, onClick: () -> Unit) {
+    IconButton(onClick, enabled = !refreshing) {
+        if (refreshing) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.refresh))
+        }
+    }
+}
+
+@Composable
+private fun ItemSurface(shape: RoundedCornerShape, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Surface(
+        onClick,
+        Modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        content = content,
+    )
+}
+
+@Composable
+private fun WidgetItem(config: WidgetConfig, shape: RoundedCornerShape, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val formats = remember { Formats(context) }
+    val title = when (config.providers.size) {
+        0 -> stringResource(R.string.choose_provider)
+        1 -> Providers[config.providers.single()].name
+        else -> pluralStringResource(R.plurals.provider_count, config.providers.size, config.providers.size)
+    }
+    val theme = stringResource(if (config.theme == WidgetTheme.GLASS) R.string.theme_glass else R.string.theme_material)
+    ItemSurface(shape, onClick) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KindGlyph(config.kind)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    stringResource(
+                        R.string.widget_summary, stringResource(kindName(config.kind)), theme,
+                        formats.interval(config.intervalMinutes),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Chevron()
+        }
+    }
+}
+
+@Composable
+private fun AddWidgetRow(modifier: Modifier, onAdd: (WidgetKind) -> Unit) {
+    Column(modifier) {
+        Text(
+            stringResource(R.string.section_add_widget),
+            Modifier.padding(start = 4.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WidgetKind.entries.forEach { kind ->
+                Surface(
+                    { onAdd(kind) },
+                    Modifier.weight(1f),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Column(
+                        Modifier.padding(vertical = 16.dp, horizontal = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        KindGlyph(kind)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            stringResource(kindName(kind)),
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectedItem(info: ProviderInfo, record: UsageRecord?, shape: RoundedCornerShape, onClick: () -> Unit) {
+    val context = LocalContext.current
+    ItemSurface(shape, onClick) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Monogram(info)
+                Column(Modifier.weight(1f)) {
+                    Text(info.name, style = MaterialTheme.typography.titleMedium)
+                    val error = record?.error
+                    Text(
+                        if (error != null) stringResource(errorText(error))
+                        else record?.let { Formats(context).updated(it.fetchedAt) }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.run { if (error != null) this.error else onSurfaceVariant },
+                    )
+                }
+                Chevron()
+            }
+            record?.report?.meters?.forEach { MeterRow(it) }
+        }
+    }
+}
+
+@Composable
+private fun ProviderItem(info: ProviderInfo, shape: RoundedCornerShape, onClick: () -> Unit) {
+    ItemSurface(shape, onClick) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Monogram(info, enabled = info.route != Route.NONE)
+            Column(Modifier.weight(1f)) {
+                Text(info.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(routeText(info.route)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Chevron()
+        }
+    }
+}
+
+@Composable
+private fun Chevron() {
+    Icon(
+        painterResource(R.drawable.ic_chevron_right),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+fun routeText(route: Route): Int = when (route) {
+    Route.OFFICIAL -> R.string.route_official
+    Route.UNOFFICIAL -> R.string.route_unofficial
+    Route.NONE -> R.string.route_none
+}

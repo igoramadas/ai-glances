@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="material_fill">@android:color/system_neutral1_900</color>
+    <color name="material_text">@android:color/system_neutral1_50</color>
+    <color name="material_text_secondary">@android:color/system_neutral2_200</color>
+    <color name="material_accent">@android:color/system_accent1_200</color>
+    <color name="material_track">@android:color/system_accent1_700</color>
+    <color name="material_on_track">@android:color/system_accent1_100</color>
+
+    <color name="glass_fill">#101014</color>
+    <color name="glass_text">#FFFFFF</color>
+    <color name="glass_text_secondary">#E6FFFFFF</color>
+    <color name="glass_accent">#9CCBFF</color>
+    <color name="glass_track">#40FFFFFF</color>
+
+    <color name="usage_high">#FFC285</color>
+    <color name="usage_critical">#FFB4AB</color>
+</resources>

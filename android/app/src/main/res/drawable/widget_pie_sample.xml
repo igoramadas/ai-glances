@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 68% for the launcher's widget picker. Real widgets get pieMask() instead. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="56dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="@color/material_accent"
+        android:pathData="M50,50 L50,0 A50,50 0 1,1 4.76,71.29 Z" />
+</vector>

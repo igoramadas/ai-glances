@@ -1,0 +1,69 @@
+package net.ramadas.aiglances
+
+import android.app.Application
+import androidx.datastore.core.DataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import net.ramadas.aiglances.data.AppState
+import net.ramadas.aiglances.data.CredentialStore
+import net.ramadas.aiglances.data.KeystoreCredentialStore
+import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.UsageError
+import net.ramadas.aiglances.data.WidgetConfig
+import net.ramadas.aiglances.data.createStateStore
+import net.ramadas.aiglances.refresh.RefreshJobs
+import net.ramadas.aiglances.refresh.RefreshPolicy
+import net.ramadas.aiglances.refresh.UsageRepository
+import net.ramadas.aiglances.widget.WidgetUpdater
+
+/** Holds the few objects that live as long as the process. All are created on first use. */
+class App : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val store: DataStore<AppState> by lazy { createStateStore(this) }
+    val credentials: CredentialStore by lazy { KeystoreCredentialStore(this) }
+    val jobs by lazy { RefreshJobs(this) }
+    val updater by lazy { WidgetUpdater(this) }
+    val usage by lazy { UsageRepository(store, credentials, createHttp(this), scope, isOnline = { jobs.isOnline }) }
+
+    /** Refreshes [ids] and redraws every widget that shows them. */
+    suspend fun refresh(ids: Collection<ProviderId>) {
+        if (ids.isEmpty()) return
+        usage.refresh(ids)
+        val state = store.data.first()
+        updater.update(state, state.widgets.filterValues { it.providers.any(ids::contains) }.keys)
+        if (ids.any { state.usage[it]?.error == UsageError.OFFLINE } && state.widgets.isNotEmpty()) {
+            jobs.refreshWhenOnline()
+        }
+    }
+
+    /** Call after connecting or disconnecting a provider. */
+    suspend fun accountsChanged() {
+        val state = store.data.first()
+        updater.update(state, state.widgets.keys)
+        jobs.update(state)
+    }
+
+    /** Null shows the amount used instead of a percentage. */
+    suspend fun setAllowance(id: ProviderId, allowance: Int?) {
+        store.updateData { state ->
+            val account = state.accounts[id] ?: return@updateData state
+            state.copy(accounts = state.accounts + (id to account.copy(monthlyAllowance = allowance)))
+        }
+        refresh(listOf(id))
+    }
+
+    suspend fun saveWidget(id: Int, config: WidgetConfig) {
+        val state = store.updateData { it.copy(widgets = it.widgets + (id to config)) }
+        updater.update(state, setOf(id))
+        jobs.update(state)
+        // A provider no widget showed until now may not have been refreshed for a long time.
+        val due = RefreshPolicy.due(state, jobs.isBatterySaver, System.currentTimeMillis()).intersect(config.providers.toSet())
+        if (due.isNotEmpty()) jobs.refreshNow(due)
+    }
+
+    suspend fun removeWidgets(ids: Collection<Int>) {
+        jobs.update(store.updateData { it.copy(widgets = it.widgets - ids.toSet()) })
+    }
+}

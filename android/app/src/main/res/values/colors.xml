@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_background">#0B3B3C</color>
+
+    <!-- Material widgets: the system's dynamic colors, resolved by the launcher so that they follow the wallpaper. -->
+    <color name="material_fill">@android:color/system_neutral1_50</color>
+    <color name="material_text">@android:color/system_neutral1_900</color>
+    <color name="material_text_secondary">@android:color/system_neutral2_700</color>
+    <color name="material_accent">@android:color/system_accent1_600</color>
+    <color name="material_track">@android:color/system_accent1_100</color>
+    <color name="material_on_track">@android:color/system_accent1_900</color>
+
+    <!-- Glass widgets: neutral labels over a translucent fill. -->
+    <color name="glass_fill">#FFFFFF</color>
+    <color name="glass_text">#0B0B0F</color>
+    <color name="glass_text_secondary">#D90B0B0F</color>
+    <color name="glass_accent">#0A4FB8</color>
+    <color name="glass_track">#29000000</color>
+
+    <color name="usage_high">#8A4600</color>
+    <color name="usage_critical">#B3151C</color>
+</resources>
