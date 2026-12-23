@@ -314,6 +314,6 @@ class AdaptersTest {
 
     @Test
     fun `providers without a permitted route have no adapter`() {
-        Providers.all.forEach { assertEquals(it.name, it.route == Route.NONE, it.adapter == null) }
+        Providers.all.forEach { assertEquals(it.name, it.route == Route.SERVER_ONLY, it.adapter == null) }
     }
 }

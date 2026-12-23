@@ -9,6 +9,7 @@
     <string name="window_monthly">Monthly</string>
     <string name="window_balance">Balance</string>
     <string name="window_tools">Tools, %1$s</string>
+    <string name="window_scoped">%1$s · %2$s</string>
     <string name="used_this_month">Used this month</string>
     <string name="left_this_month">Left this month</string>
     <string name="credits">%1$s cr</string>
@@ -52,10 +53,12 @@
     <string name="section_widgets">Widgets</string>
     <string name="section_add_widget">Add a widget</string>
     <string name="section_connected">Connected</string>
-    <string name="section_available">Connect a provider</string>
-    <string name="section_unavailable">Can\'t connect yet</string>
+    <string name="section_server">Companion server</string>
+    <string name="section_own_key">Or use an API key</string>
+    <string name="section_server_only">Only through the server</string>
+    <string name="section_more">Not connected</string>
     <string name="no_widgets">Nothing on your home screen yet. Pick a shape below to add one.</string>
-    <string name="connect_first">Connect a provider below, then add a widget for it.</string>
+    <string name="connect_first">Connect your server or a provider below, then add a widget.</string>
     <plurals name="provider_count">
         <item quantity="one">%d provider</item>
         <item quantity="other">%d providers</item>
@@ -63,13 +66,42 @@
     <string name="widget_summary">%1$s · %2$s · every %3$s</string>
     <string name="route_official">Official API</string>
     <string name="route_unofficial">Unofficial, may stop working</string>
-    <string name="route_none">See why</string>
+    <string name="route_server_only">Needs the companion server</string>
+    <string name="route_from_server">From your server</string>
     <string name="error_sign_in">The key was rejected. Add a new one.</string>
     <string name="error_no_access">This key can\'t read usage. The plan may have ended, or the key lacks a permission.</string>
     <string name="error_rate_limited">The provider asked for a pause. AI Glances tries again later.</string>
     <string name="error_offline">There is no internet connection.</string>
     <string name="error_unavailable">The provider didn\'t answer. Try again in a moment.</string>
     <string name="error_unreadable">The provider changed its answer, and this version can\'t read it.</string>
+
+    <!-- Companion server -->
+    <string name="server">Companion server</string>
+    <string name="server_summary">All your providers with one connection</string>
+    <string name="server_intro">A small program for the computer where you use your AI tools. It reads the usage of all your providers there, and this app asks only that computer.</string>
+    <string name="server_steps">Start it on your computer and run \"npm run link\". Then scan the code with your phone\'s camera, or copy the address and token here.</string>
+    <string name="server_guide">Setup guide</string>
+    <string name="server_address">Address</string>
+    <string name="server_address_hint">192.168.1.20:8377</string>
+    <string name="server_address_error">This isn\'t an address. It looks like 192.168.1.20:8377 or https://server.example.</string>
+    <string name="server_token">Token</string>
+    <string name="server_connects_to">Connects to %1$s</string>
+    <string name="server_http_warning">Plain HTTP isn\'t encrypted. That is usually fine on a home network or VPN you trust. On other Wi-Fi, a device at the same address could receive your token. HTTPS avoids that.</string>
+    <string name="server_replaces">This replaces %1$s.</string>
+    <string name="server_privacy">The token is encrypted on this device, left out of backups and sent only to this address.</string>
+    <string name="server_change">Change</string>
+    <string name="server_settings">Server settings</string>
+    <string name="server_set_up">Set up the server</string>
+    <string name="server_disconnect_title">Disconnect the server?</string>
+    <string name="server_disconnect_text">The token is deleted from this device. Widgets that show its providers stay, but stop updating.</string>
+    <string name="server_empty">Connected, but no provider is set up there yet.</string>
+    <string name="server_error_sign_in">The server rejected the token. \"npm run link\" shows the right one.</string>
+    <string name="server_error_unavailable">The server didn\'t answer. Check that it\'s running, and that this phone is on its network or VPN.</string>
+    <string name="server_error_unreadable">That isn\'t an AI Glances server, or its version doesn\'t match this app.</string>
+    <string name="server_error_insecure">Plain HTTP works only on private networks. Use https://, or the server\'s address on your home network or VPN.</string>
+    <string name="missing_on_server">Your server says: %1$s</string>
+    <string name="use_own_key">Use an API key instead</string>
+    <string name="own_key_wins">With a key here, this app asks %1$s directly instead of your server.</string>
 
     <!-- Provider sheet -->
     <string name="api_key">API key</string>
@@ -92,10 +124,10 @@
     <string name="no_app">No app can open this page.</string>
 
     <!-- Provider notes. Checked December 2026. -->
-    <string name="notes_claude">Anthropic doesn\'t allow other apps to use a Claude sign-in or store its tokens, and none of its API keys can read plan limits. You can see them on Claude\'s usage page.</string>
-    <string name="notes_chatgpt">OpenAI\'s sign-in for other apps doesn\'t include plan limits. Only its own Codex apps can read them, through a private address. You can see them on the Codex usage page.</string>
-    <string name="notes_antigravity">Google\'s terms don\'t allow an Antigravity sign-in to be used in other apps, and there is no API key for the quota. You can see it in Antigravity under Settings, Usage.</string>
-    <string name="notes_meta">Meta\'s terms limit the Muse Code subscription key to Muse Code itself, and no other key can read plan limits. On your computer, \"muse usage\" shows them.</string>
+    <string name="notes_claude">The server asks Claude Code on your computer for its usage report, which uses none of your plan. This app can\'t ask by itself: Anthropic doesn\'t allow other apps to use a Claude sign-in, and none of its API keys can read plan limits.</string>
+    <string name="notes_chatgpt">The server asks Codex on your computer, through the interface OpenAI documents for other programs. This app can\'t ask by itself: OpenAI\'s sign-in for other apps doesn\'t include plan limits.</string>
+    <string name="notes_antigravity">The server runs \"agy usage\" on your computer. Each group of models has its own limits. This app can\'t ask by itself: Google\'s terms don\'t allow an Antigravity sign-in to be used in other apps, and there is no API key for the quota.</string>
+    <string name="notes_meta">The server runs \"muse usage\" on your computer. This app can\'t ask by itself: Meta\'s terms limit the Muse Code subscription key to Muse Code itself, and no other key can read plan limits.</string>
     <string name="notes_copilot">Uses GitHub\'s billing API. It covers plans you pay for yourself, not a seat from an organisation. GitHub reports the credits you used, but not your allowance.</string>
     <string name="notes_opencode">Uses the usage API from OpenCode\'s docs, and shows your 5-hour, weekly and monthly limits.</string>
     <string name="notes_commandcode">Uses the same address as Command Code\'s own command line app. It isn\'t in their docs, so it may change or stop working. Their terms restrict automated requests without naming this case.</string>

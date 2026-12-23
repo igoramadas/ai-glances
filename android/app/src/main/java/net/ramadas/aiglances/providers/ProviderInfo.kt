@@ -4,12 +4,12 @@ import androidx.annotation.StringRes
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.ProviderId
 
-/** How an app like this one may read a provider's usage. */
-enum class Route { OFFICIAL, UNOFFICIAL, NONE }
+/** How this app may read a provider's usage without the companion server. */
+enum class Route { OFFICIAL, UNOFFICIAL, SERVER_ONLY }
 
 /**
  * What the app shows about a provider. Logos are trademarks, so each one gets a neutral [monogram]. [adapter] is null
- * when the provider has no way in that its terms allow; [notes] then says why.
+ * when only the companion server can read it, with the provider's own command line tool; [notes] then says why.
  */
 class ProviderInfo(
     val id: ProviderId,
@@ -17,7 +17,7 @@ class ProviderInfo(
     val monogram: String,
     val route: Route,
     val adapter: UsageAdapter?,
-    /** Where to create a key, or for providers without a route, where to see the usage. */
+    /** Where to create a key, or for providers without an adapter, where to see the usage. */
     val link: String,
     @param:StringRes val notes: Int,
     @param:StringRes val steps: Int? = null,
@@ -30,19 +30,19 @@ class ProviderInfo(
 object Providers {
     val all: List<ProviderInfo> = listOf(
         ProviderInfo(
-            ProviderId.CLAUDE, "Claude", "Cl", Route.NONE, null,
+            ProviderId.CLAUDE, "Claude", "Cl", Route.SERVER_ONLY, null,
             "https://claude.ai/settings/usage", R.string.notes_claude,
         ),
         ProviderInfo(
-            ProviderId.CHATGPT, "ChatGPT", "Ch", Route.NONE, null,
+            ProviderId.CHATGPT, "ChatGPT", "Ch", Route.SERVER_ONLY, null,
             "https://chatgpt.com/codex/settings/usage", R.string.notes_chatgpt,
         ),
         ProviderInfo(
-            ProviderId.ANTIGRAVITY, "Antigravity", "An", Route.NONE, null,
+            ProviderId.ANTIGRAVITY, "Antigravity", "An", Route.SERVER_ONLY, null,
             "https://antigravity.google/docs/plans", R.string.notes_antigravity,
         ),
         ProviderInfo(
-            ProviderId.META, "Meta Muse Code", "Me", Route.NONE, null,
+            ProviderId.META, "Meta Muse Code", "Me", Route.SERVER_ONLY, null,
             "https://dev.meta.ai/docs/muse-code/subscriptions", R.string.notes_meta,
         ),
         ProviderInfo(
