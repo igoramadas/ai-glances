@@ -12,8 +12,8 @@ export const readDemo: Read = async (id) => {
     claude: () => [used("5h", 42, 2.2), used("weekly", 68, 72)],
     chatgpt: () => [used("5h", 87, 1.3), used("weekly", 34, 120)],
     antigravity: () => [
-      used("weekly", 23, 96, "Gemini"), used("5h", 12, 3.4, "Gemini"),
-      used("weekly", 61, 96, "Claude and GPT"), used("5h", 35, 3.4, "Claude and GPT"),
+      used("5h", 12, 3.4, "Gemini"), used("weekly", 23, 96, "Gemini"),
+      used("5h", 35, 3.4, "Claude and GPT"), used("weekly", 61, 96, "Claude and GPT"),
     ],
     copilot: () => [
       limit("monthly", { usedPercent: 96, amount: { value: 6720, unit: "credits", kind: "used" }, resetsAt: inHours(200) }),

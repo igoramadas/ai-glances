@@ -20,7 +20,10 @@ const noQuota = () => new UsageError("no_access", "Antigravity reports no quota 
 export function parseAntigravity(stdout: string): Limit[] {
   const groups = objects(object(object(parseObject(stdout).command)?.data)?.groups) ?? unreadable()
   const buckets = groups.flatMap((group) =>
-    (objects(group.buckets) ?? []).map((bucket) => ({ bucket, scope: text(group.name)?.replace(/ models$/i, "") ?? null })),
+    (objects(group.buckets) ?? [])
+      .map((bucket) => ({ bucket, scope: text(group.name)?.replace(/ models$/i, "") ?? null }))
+      // The shorter limit first, like the other providers.
+      .sort((a, b) => Number(b.bucket.window === "5h") - Number(a.bucket.window === "5h")),
   )
   if (buckets.length === 0) throw noQuota()
   const limits = buckets.flatMap(({ bucket, scope }) => {
