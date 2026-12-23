@@ -12,5 +12,7 @@
         <domain includeSubdomains="true">commandcode.ai</domain>
         <domain includeSubdomains="true">deepseek.com</domain>
         <domain includeSubdomains="true">z.ai</domain>
+        <domain includeSubdomains="true">codeium.com</domain>
+        <domain includeSubdomains="true">capy.ai</domain>
     </domain-config>
 </network-security-config>
