@@ -21,6 +21,7 @@ import net.ramadas.aiglances.data.UsageReport
 import net.ramadas.aiglances.data.UsageWindow
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
+import net.ramadas.aiglances.data.keyName
 import net.ramadas.aiglances.providers.UsageAdapter
 import net.ramadas.aiglances.refresh.RefreshPolicy
 import net.ramadas.aiglances.refresh.UsageRepository
@@ -104,14 +105,14 @@ class UsageRepositoryTest {
     }
 
     private class MemoryCredentials : CredentialStore {
-        val keys = mutableMapOf<ProviderId, String>()
-        override fun get(id: ProviderId) = keys[id]
-        override fun set(id: ProviderId, key: String) { keys[id] = key }
-        override fun remove(id: ProviderId) { keys -= id }
+        val keys = mutableMapOf<String, String>()
+        override fun get(name: String) = keys[name]
+        override fun set(name: String, key: String) { keys[name] = key }
+        override fun remove(name: String) { keys -= name }
     }
 
     private val store = MemoryStore(AppState(accounts = mapOf(zai to Account(connectedAt = 1))))
-    private val credentials = MemoryCredentials().apply { keys[zai] = "secret" }
+    private val credentials = MemoryCredentials().apply { keys[zai.keyName] = "secret" }
     private var online = true
     private var time = 1_000_000L
 
@@ -199,7 +200,7 @@ class UsageRepositoryTest {
         answer.complete(Unit)
         call.await()
         assertEquals(AppState(), store.data.value)
-        assertNull(credentials.get(zai))
+        assertNull(credentials.get(zai.keyName))
     }
 
     @Test
@@ -208,9 +209,9 @@ class UsageRepositoryTest {
             if (request.key == "good") report else throw UsageException(UsageError.SIGN_IN)
         }
         assertEquals(UsageError.SIGN_IN, repository.connect(ProviderId.DEEPSEEK, "bad", null))
-        assertNull(credentials.get(ProviderId.DEEPSEEK))
+        assertNull(credentials.get(ProviderId.DEEPSEEK.keyName))
         assertNull(repository.connect(ProviderId.DEEPSEEK, "good", null))
-        assertEquals("good", credentials.get(ProviderId.DEEPSEEK))
+        assertEquals("good", credentials.get(ProviderId.DEEPSEEK.keyName))
         assertEquals(report, store.data.value.usage[ProviderId.DEEPSEEK]?.report)
     }
 
