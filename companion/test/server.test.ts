@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { ConfigError, loadConfig, newToken, parseConfig } from "../src/config.ts"
-import { isPrivate } from "../src/network.ts"
+import { isLoopback, isPrivate } from "../src/network.ts"
 import { createUsageServer } from "../src/server.ts"
 import { PROVIDER_IDS, UsageError, type ProviderId } from "../src/types.ts"
 import { createRead, Usage, type Read } from "../src/usage.ts"
@@ -172,4 +172,6 @@ test("environment variables win over the file", () => {
 test("private addresses", () => {
   for (const address of ["127.0.0.1", "10.1.2.3", "172.31.0.1", "192.168.1.20", "100.101.1.1", "::1", "fd7a::1", "fe80::1"]) assert.ok(isPrivate(address), address)
   for (const address of ["8.8.8.8", "172.32.0.1", "100.128.0.1", "0.0.0.0", "::", "2001:db8::1", "home.example"]) assert.ok(!isPrivate(address), address)
+  for (const host of ["localhost", "127.0.0.1", "::1", "[::1]"]) assert.ok(isLoopback(host), host)
+  for (const host of ["192.168.1.20", "fd7a::1", "[fd7a::1]"]) assert.ok(!isLoopback(host), host)
 })
