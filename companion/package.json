@@ -11,6 +11,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "link": "node src/main.ts link",
+    "password": "node src/main.ts password",
     "check": "node src/main.ts check",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc"

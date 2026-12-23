@@ -97,7 +97,7 @@ test("only what is set up is read", async () => {
 // HTTP
 
 async function start(t: TestContext, usage: Usage): Promise<string> {
-  const server = createUsageServer(TOKEN, () => usage.get())
+  const server = createUsageServer({ token: TOKEN, password: null, url: null, cacheMinutes: 5 }, usage)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   t.after(() => { server.close(); server.closeAllConnections() })
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
