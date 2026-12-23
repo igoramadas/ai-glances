@@ -121,7 +121,7 @@ test("antigravity reports what is used, for each group of models", () => {
     { name: "Claude and GPT models", buckets: [{ window: "weekly", remaining_fraction: 0 }, { window: "5h" }, { window: "hourly", remaining_fraction: 1 }] },
   ]))
   assert.deepEqual(limits, [
-    used("weekly", 75, "2026-12-12T21:55:11.000Z", "Gemini"), used("5h", 0, null, "Gemini"), used("weekly", 100, null, "Claude and GPT"),
+    used("5h", 0, null, "Gemini"), used("weekly", 75, "2026-12-12T21:55:11.000Z", "Gemini"), used("weekly", 100, null, "Claude and GPT"),
   ])
 })
 
