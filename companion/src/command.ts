@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import { constants } from "node:fs"
-import { access } from "node:fs/promises"
+import { access, stat } from "node:fs/promises"
 import { homedir } from "node:os"
 import { delimiter, isAbsolute, join } from "node:path"
 import { UsageError } from "./types.ts"
@@ -90,7 +90,7 @@ export async function findCommand(name: string, path = process.env.PATH ?? ""): 
     const file = folder ? join(folder, name) : name
     try {
       await access(file, constants.X_OK)
-      return file
+      if ((await stat(file)).isFile()) return file
     } catch {
       // Try the next one.
     }

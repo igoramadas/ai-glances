@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
@@ -211,7 +211,11 @@ test("a command that waits for more input ends once it answered", async () => {
 
 test("commands are found on the path or by their full path", async () => {
   const file = await script("tool", "true")
+  const dir = join(folder, "dir-tool")
+  await mkdir(dir)
   assert.equal(await findCommand("tool", `relative:${folder}`), file)
   assert.equal(await findCommand(file, ""), file)
+  assert.equal(await findCommand("dir-tool", folder), null)
+  assert.equal(await findCommand(dir, ""), null)
   assert.equal(await findCommand("no-such-tool", folder), null)
 })
