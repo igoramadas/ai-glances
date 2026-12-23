@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.core.content.edit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import net.ramadas.aiglances.data.Http
 import net.ramadas.aiglances.data.HttpResult
 import net.ramadas.aiglances.data.ProviderId
@@ -29,8 +30,11 @@ object Demo {
 
     suspend fun start(app: App) {
         prefs(app).edit { putBoolean("on", true) }
+        // The app doesn't connect a provider while offline, and a device that just started may still be.
+        withTimeoutOrNull(60_000) { while (!app.jobs.isOnline) delay(500) }
         PROVIDERS.forEach { id ->
-            app.usage.connect(id, "demo-key", if (id == ProviderId.COPILOT) 7_000 else null)
+            val error = app.usage.connect(id, "demo-key", if (id == ProviderId.COPILOT) 7_000 else null)
+            check(error == null) { "The demo could not connect $id: $error" }
         }
         app.accountsChanged()
     }

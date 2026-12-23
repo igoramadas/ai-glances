@@ -52,7 +52,7 @@ cd android
 
 ### Demo mode
 
-Debug builds can run on sample accounts, without real keys or network access:
+Debug builds can run on sample accounts, without real keys:
 
 ```bash
 adb shell am start -n net.ramadas.aiglances/.DemoActivity
