@@ -51,8 +51,16 @@ export const createRun = (cwd: string, timeoutMs = TIMEOUT_MS): Run => (file, ar
 
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       stdout += chunk
-      if (stdout.length > MAX_OUTPUT) fail("The command on the server printed too much.")
-      else if (until?.(stdout)) kill()
+      if (stdout.length > MAX_OUTPUT) {
+        fail("The command on the server printed too much.")
+      } else if (until) {
+        try {
+          if (until(stdout)) kill()
+        } catch (error) {
+          failure ??= error instanceof UsageError ? error : new UsageError("unavailable", "The command on the server couldn't be read.")
+          kill()
+        }
+      }
     })
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       if (stderr.length < MAX_OUTPUT) stderr += chunk

@@ -8,6 +8,7 @@ import { parseAntigravity, readAntigravity } from "../src/providers/antigravity.
 import { parseChatGpt, readChatGpt } from "../src/providers/chatgpt.ts"
 import { parseClaude, readClaude } from "../src/providers/claude.ts"
 import { parseMeta, readMeta } from "../src/providers/meta.ts"
+import { UsageError } from "../src/types.ts"
 import { failsWith, fakeRun, used } from "./helpers.ts"
 
 const lines = (...messages: object[]) => messages.map((message) => JSON.stringify(message) + "\n").join("")
@@ -202,6 +203,10 @@ test("a command that waits for more input ends once it answered", async () => {
   const file = await script("ask", 'read line; echo "got $line"; read more')
   const { stdout } = await createRun(folder)(file, [], { input: "hello\n", until: (output) => output.includes("\n") })
   assert.equal(stdout, "got hello\n")
+  await assert.rejects(
+    createRun(folder)(file, [], { input: "hello\n", until: () => { throw new UsageError("unreadable", "Bad output.") } }),
+    failsWith("unreadable"),
+  )
 })
 
 test("commands are found on the path or by their full path", async () => {
