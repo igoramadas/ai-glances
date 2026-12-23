@@ -58,11 +58,13 @@ private fun UsageRecord.status(main: Meter?, config: WidgetConfig, batterySaver:
 
 /**
  * Puts the meter for [window] first. Without a choice, or when the provider doesn't report that limit, it is the one
+ * closest to running out. When several limits are for that window, the one for the whole plan leads, or else the one
  * closest to running out. A tools-only allowance leads only when there is nothing else.
  */
 fun List<Meter>.leadBy(window: UsageWindow?): List<Meter> {
-    val main = firstOrNull { it.window == window && !it.toolsOnly }
-        ?: filterNot { it.toolsOnly }.ifEmpty { this }.maxByOrNull { it.percent ?: -1.0 }
+    val asked = filter { it.window == window && !it.toolsOnly }
+    val main = asked.firstOrNull { it.scope == null }
+        ?: asked.ifEmpty { filterNot { it.toolsOnly } }.ifEmpty { this }.maxByOrNull { it.percent ?: -1.0 }
         ?: return this
     return listOf(main) + (this - main)
 }
