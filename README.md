@@ -22,6 +22,8 @@ Without a computer that is always on, you can give the app an API key for seven 
 
 AI Glances shows only what a provider reports. It never estimates a percentage.
 
+The server also shows the figures on a password-protected [homepage](companion/README.md#homepage) for your browser.
+
 | Provider | Companion server | API key in the app | What it shows |
 |---|---|---|---|
 | Claude | Yes, through Claude Code | No: Anthropic doesn't let other apps use a Claude sign-in, and no API key can read plan limits. | 5-hour and weekly limits |
