@@ -68,8 +68,11 @@ class MainActivity : ComponentActivity() {
             if (gone.isNotEmpty()) app.removeWidgets(gone)
             val state = app.store.data.first()
             val now = System.currentTimeMillis()
-            if (state.server != null && state.accounts.isEmpty()) app.refreshAll()
-            else app.refresh(state.accounts.keys.filter { now - (state.usage[it]?.attemptedAt ?: 0) > FRESH_MILLIS })
+            if (state.server != null && state.accounts.values.none { it.fromServer } && now - state.server.attemptedAt > FRESH_MILLIS) {
+                app.usage.refreshServer()
+                app.accountsChanged()
+            }
+            app.refresh(state.accounts.keys.filter { now - (state.usage[it]?.attemptedAt ?: 0) > FRESH_MILLIS })
         }
     }
 
