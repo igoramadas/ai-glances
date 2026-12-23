@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No updatePeriodMillis: that would wake the device. RefreshJobs does the updates. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="net.ramadas.aiglances.ui.WidgetEditorActivity"
+    android:description="@string/widget_bar_description"
+    android:minWidth="180dp"
+    android:minHeight="50dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="50dp"
+    android:previewLayout="@layout/widget_bar"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

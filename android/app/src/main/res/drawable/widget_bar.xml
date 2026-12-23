@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/material_track" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+    <!-- Scaling instead of clipping keeps the end of the bar round. -->
+    <item android:id="@android:id/progress">
+        <scale android:scaleGravity="start|fill_vertical" android:scaleWidth="100%">
+            <shape android:shape="rectangle">
+                <solid android:color="@color/material_accent" />
+                <corners android:radius="8dp" />
+            </shape>
+        </scale>
+    </item>
+</layer-list>
