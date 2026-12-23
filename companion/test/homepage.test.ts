@@ -30,7 +30,7 @@ async function start(t: TestContext, { read = async () => [used("5h", 42)], url 
   const post = (path: string, fields: Record<string, string>, headers: Record<string, string> = {}) =>
     fetch(base + path, { method: "POST", body: new URLSearchParams(fields), headers: { origin: base, ...headers }, redirect: "manual" })
   const cookies = (response: Response) => response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ")
-  return { get, post, cookies }
+  return { base, get, post, cookies }
 }
 
 test("the homepage needs the password, and signing out ends the session", async (t) => {
@@ -112,9 +112,10 @@ test("pages forbid scripts, frames, caching and search engines", async (t) => {
 })
 
 test("behind an HTTPS proxy the cookies are Secure", async (t) => {
-  const { get, post, cookies } = await start(t)
+  const { base, get, post, cookies } = await start(t)
   const proxied = { "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.9" }
-  const response = await post("/login", { password: PASSWORD }, proxied)
+  assert.equal((await post("/login", { password: PASSWORD }, proxied)).status, 403)
+  const response = await post("/login", { password: PASSWORD }, { ...proxied, origin: base.replace("http:", "https:") })
   for (const cookie of response.headers.getSetCookie()) assert.match(cookie, /^__Host-\w+=[^;]+; Path=\/; .*; Secure$/)
   const cookie = cookies(response)
   assert.match(await (await get("/", { cookie, ...proxied })).text(), /42%/)
