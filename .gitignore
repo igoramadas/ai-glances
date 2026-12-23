@@ -1,0 +1,6 @@
+.DS_Store
+.idea/
+*.keystore
+*.jks
+*.p12
+*.pfx
