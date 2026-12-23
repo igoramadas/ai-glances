@@ -37,7 +37,7 @@ import net.ramadas.aiglances.data.serverUrl
 /** Opens [ServerSheet], filled in when it came from a QR code. */
 class ServerSetup(val link: SetupLink? = null)
 
-private const val GUIDE = "https://github.com/ramadasnet/ai-glances/tree/master/companion#readme"
+private const val GUIDE = "https://github.com/igoramadas/ai-glances/tree/master/companion#readme"
 
 /** Connects the companion server, or shows the one that is connected. */
 @Composable
