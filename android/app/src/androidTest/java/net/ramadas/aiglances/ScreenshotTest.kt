@@ -123,22 +123,19 @@ class ScreenshotTest {
         save("settings-with-widgets")
     }
 
-    /**
-     * The one without widgets. The launcher first returns to the page that was open last, and it ignores the button for
-     * a while after its colors changed.
-     */
+    /** The one without widgets. The home button may only return to the page that was open last, so swipe back. */
     private fun firstPage() {
         device.pressHome()
-        waitUntil("The first home screen page didn't show") {
-            SystemClock.sleep(2_000)
-            !device.hasObject(By.desc("Refresh")).also { if (it) device.pressHome() }
-        }
-        SystemClock.sleep(1_000)
+        SystemClock.sleep(1_500)
+        repeat(PAGES) { if (device.hasObject(By.desc("Refresh"))) swipe(from = 1, to = 9) }
     }
 
-    private fun nextPage() {
-        val y = device.displayHeight / 2
-        device.swipe(device.displayWidth * 9 / 10, y, device.displayWidth / 10, y, 20)
+    private fun nextPage() = swipe(from = 9, to = 1)
+
+    /** Between tenths of the screen's width. */
+    private fun swipe(from: Int, to: Int) {
+        val y = device.displayHeight * 2 / 3
+        device.swipe(device.displayWidth * from / 10, y, device.displayWidth * to / 10, y, 20)
         SystemClock.sleep(1_500)
     }
 
