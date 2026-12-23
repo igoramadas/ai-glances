@@ -35,6 +35,8 @@ export const createRun = (cwd: string, timeoutMs = TIMEOUT_MS): Run => (file, ar
     let stdout = ""
     let stderr = ""
     let failure: UsageError | null = null
+    // The answer is complete, so nothing that happens until the command has ended can fail it.
+    let done = false
 
     const kill = () => {
       try {
@@ -44,18 +46,24 @@ export const createRun = (cwd: string, timeoutMs = TIMEOUT_MS): Run => (file, ar
       }
     }
     const fail = (message: string) => {
+      if (done) return
       failure ??= new UsageError("unavailable", message)
       kill()
     }
     const timer = setTimeout(() => fail("The command on the server didn't finish in time."), timeoutMs)
 
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      if (done || failure) return
       stdout += chunk
       if (stdout.length > MAX_OUTPUT) {
         fail("The command on the server printed too much.")
       } else if (until) {
         try {
-          if (until(stdout)) kill()
+          if (until(stdout)) {
+            done = true
+            clearTimeout(timer)
+            kill()
+          }
         } catch (error) {
           failure ??= error instanceof UsageError ? error : new UsageError("unavailable", "The command on the server couldn't be read.")
           kill()

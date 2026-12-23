@@ -209,6 +209,22 @@ test("a command that waits for more input ends once it answered", async () => {
   )
 })
 
+test("a complete answer stands, whatever happens until the command has ended", async () => {
+  const flood = await script("answer-flood", "yes")
+  let calls = 0
+  await createRun(folder)(flood, [], { until: () => {
+    if (calls++) throw new UsageError("unreadable", "Bad output.")
+    return true
+  } })
+  assert.equal(calls, 1)
+  // The time runs out while the answer is being checked.
+  await createRun(folder, 500)(flood, [], { until: () => {
+    const end = Date.now() + 700
+    while (Date.now() < end);
+    return true
+  } })
+})
+
 test("commands are found on the path or by their full path", async () => {
   const file = await script("tool", "true")
   const dir = join(folder, "dir-tool")
