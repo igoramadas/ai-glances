@@ -41,7 +41,11 @@ class WidgetEditorActivity : ComponentActivity() {
         val placed = id != AppWidgetManager.INVALID_APPWIDGET_ID
         // Until the user saves, the launcher should treat this as cancelled and not place the widget.
         setResult(RESULT_CANCELED, resultFor(id))
-        val kind = if (placed) app.updater.kindOf(id) else intent.getStringExtra(EXTRA_KIND)?.let(WidgetKind::valueOf)
+        val kind = if (placed) {
+            app.updater.kindOf(id)
+        } else {
+            intent.getStringExtra(EXTRA_KIND)?.let { name -> WidgetKind.entries.firstOrNull { it.name == name } }
+        }
         if (kind == null) {
             finish()
             return
