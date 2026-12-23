@@ -15,7 +15,10 @@ export const isPrivate = (address: string): boolean => {
   return family !== 0 && PRIVATE.check(address, family === 6 ? "ipv6" : "ipv4")
 }
 
-export const isLoopback = (host: string): boolean => host === "localhost" || host === "::1" || host.startsWith("127.")
+export const isLoopback = (host: string): boolean => {
+  const name = host.replace(/^\[|\]$/g, "")
+  return name === "localhost" || name === "::1" || name.startsWith("127.")
+}
 
 /** This computer's private addresses that others can reach. */
 export const localAddresses = (): string[] =>
