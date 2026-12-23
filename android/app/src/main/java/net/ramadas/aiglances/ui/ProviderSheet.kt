@@ -1,34 +1,21 @@
 package net.ramadas.aiglances.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,84 +25,68 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.SecureFlagPolicy
-import androidx.core.net.toUri
 import java.text.NumberFormat
 import kotlinx.coroutines.launch
 import net.ramadas.aiglances.App
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.Account
+import net.ramadas.aiglances.data.AppState
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.UsageError
-import net.ramadas.aiglances.data.UsageRecord
 import net.ramadas.aiglances.providers.ProviderInfo
-import net.ramadas.aiglances.providers.Route
 
-/** Sets up one provider, or explains why that isn't possible. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Shows one provider and how it is read. Its key can be set up here, unless only the server can read it. */
 @Composable
-fun ProviderSheet(app: App, info: ProviderInfo, account: Account?, record: UsageRecord?, onDismiss: () -> Unit) {
-    var entersKey by remember { mutableStateOf(account == null || record?.error == UsageError.SIGN_IN) }
-    ModalBottomSheet(
-        onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // Keeps a key that is being typed out of screenshots and the recent apps list.
-        properties = ModalBottomSheetProperties(
-            securePolicy = if (entersKey && info.route != Route.NONE) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
-        ),
-    ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Monogram(info, enabled = info.route != Route.NONE)
-                Column {
-                    Text(
-                        info.name,
-                        Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        stringResource(if (info.route == Route.NONE) R.string.section_unavailable else routeText(info.route)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            record?.error?.let { ErrorText(it) }
-            record?.report?.meters?.forEach { MeterRow(it) }
+fun ProviderSheet(
+    app: App,
+    info: ProviderInfo,
+    state: AppState,
+    onOpenServer: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val account = state.accounts[info.id]
+    val record = state.usage[info.id]
+    val fromServer = account?.fromServer == true
+    val reason = state.server?.missing?.get(info.id)
+    var entersKey by remember {
+        mutableStateOf(info.adapter != null && !fromServer && (account == null || record?.error == UsageError.SIGN_IN))
+    }
+    SetupSheet(secure = entersKey, onDismiss) {
+        SheetHeader(
+            info.name,
+            stringResource(if (fromServer) R.string.route_from_server else routeText(info.route)),
+            icon = { Monogram(info, enabled = account != null || info.adapter != null) },
+        )
+        problem(record, fromServer)?.let { ErrorText(it) }
+        record?.report?.meters?.forEach { MeterRow(it) }
+        // The notes of a provider with an adapter are about using a key on this device.
+        if (info.adapter == null || !fromServer || entersKey) {
             Text(stringResource(info.notes), style = MaterialTheme.typography.bodyMedium)
-            if (info.route == Route.NONE) {
-                FilledTonalButton({ openLink(app, info.link) }) { Text(stringResource(R.string.open_usage_page)) }
-            } else {
-                SetupForm(app, info, account, entersKey, onReplace = { entersKey = true }, onDismiss)
+        }
+        if (account == null && reason != null) {
+            Text(stringResource(R.string.missing_on_server, reason), style = MaterialTheme.typography.bodyMedium)
+        }
+        when {
+            entersKey || (account != null && !fromServer) -> {
+                if (state.server != null && entersKey) Text(stringResource(R.string.own_key_wins, info.name), style = MaterialTheme.typography.bodyMedium)
+                SetupForm(app, info, account?.takeUnless { fromServer }, entersKey, onReplace = { entersKey = true }, onDismiss)
+            }
+            else -> Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (info.adapter == null) TextButton({ openLink(app, info.link) }) { Text(stringResource(R.string.open_usage_page)) }
+                else TextButton({ entersKey = true }) { Text(stringResource(R.string.use_own_key)) }
+                FilledTonalButton(onOpenServer) {
+                    Text(stringResource(if (state.server == null) R.string.server_set_up else R.string.server_settings))
+                }
             }
         }
     }
-}
-
-@Composable
-private fun ErrorText(error: UsageError) {
-    Text(
-        stringResource(errorText(error)),
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-    )
 }
 
 /** The key field when connecting or replacing a key, otherwise the actions for a connected provider. */
@@ -156,7 +127,10 @@ private fun SetupForm(
     if (replacing) {
         Text(stringResource(info.steps!!), style = MaterialTheme.typography.bodyMedium)
         FilledTonalButton({ openLink(app, info.link) }) { Text(stringResource(R.string.get_key)) }
-        KeyField(info, key, { key = it }, failure, ::submit)
+        SecretField(
+            stringResource(if (info.id == ProviderId.COPILOT) R.string.github_token else R.string.api_key),
+            key, { key = it }, failure?.let { stringResource(errorText(it)) }, ::submit,
+        )
     }
     if (info.asksAllowance) AllowanceField(allowance) { allowance = it }
     if (replacing) {
@@ -193,57 +167,19 @@ private fun SetupForm(
     }
 
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.disconnect_title, info.name)) },
-            text = { Text(stringResource(R.string.disconnect_text, info.name)) },
-            confirmButton = {
-                TextButton({
-                    app.scope.launch {
-                        app.usage.disconnect(info.id)
-                        app.accountsChanged()
-                    }
-                    onDismiss()
-                }) { Text(stringResource(R.string.disconnect), color = MaterialTheme.colorScheme.error) }
+        DisconnectDialog(
+            stringResource(R.string.disconnect_title, info.name),
+            stringResource(R.string.disconnect_text, info.name),
+            onConfirm = {
+                app.scope.launch {
+                    app.usage.disconnect(info.id)
+                    app.accountsChanged()
+                }
+                onDismiss()
             },
-            dismissButton = { TextButton({ confirming = false }) { Text(stringResource(R.string.cancel)) } },
+            onDismiss = { confirming = false },
         )
     }
-}
-
-@Composable
-private fun KeyField(
-    info: ProviderInfo,
-    key: String,
-    onChange: (String) -> Unit,
-    failure: UsageError?,
-    onSubmit: () -> Unit,
-) {
-    var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        key,
-        onChange,
-        Modifier.fillMaxWidth(),
-        label = { Text(stringResource(if (info.id == ProviderId.COPILOT) R.string.github_token else R.string.api_key)) },
-        trailingIcon = {
-            if (key.isNotEmpty()) {
-                TextButton({ visible = !visible }) {
-                    Text(stringResource(if (visible) R.string.hide_key else R.string.show_key))
-                }
-            }
-        },
-        supportingText = failure?.let { { ErrorText(it) } },
-        isError = failure != null,
-        singleLine = true,
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        // The password type keeps the key out of the keyboard's suggestions.
-        keyboardOptions = KeyboardOptions(
-            autoCorrectEnabled = false,
-            keyboardType = KeyboardType.Password,
-            imeAction = ImeAction.Go,
-        ),
-        keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-    )
 }
 
 /** GitHub's published AI credits per month, December 2026. Only a shortcut: the user can type any number. */
@@ -270,10 +206,4 @@ private fun AllowanceField(value: String, onChange: (String) -> Unit) {
             }
         }
     }
-}
-
-private fun openLink(context: Context, url: String) = try {
-    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-} catch (_: ActivityNotFoundException) {
-    Toast.makeText(context, R.string.no_app, Toast.LENGTH_LONG).show()
 }

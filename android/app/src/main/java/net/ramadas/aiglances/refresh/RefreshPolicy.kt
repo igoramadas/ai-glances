@@ -11,7 +11,7 @@ object RefreshPolicy {
 
     /**
      * How often each provider is refreshed, in minutes: as often as the most eager widget showing it asks for.
-     * Providers no widget shows are not polled, nor are those waiting for a new key.
+     * Providers no widget shows are not polled, nor are those waiting for a new key or server token.
      */
     fun intervals(state: AppState, batterySaver: Boolean): Map<ProviderId, Int> = buildMap {
         state.widgets.values.forEach { widget ->

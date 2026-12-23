@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The companion server can be on a home network, where HTTPS needs more setup than most people want. Its address is typed
+  in by the user, and Android can only allow plain HTTP for names listed here, so it has to be allowed in general.
+  PlatformHttp then refuses it for every address outside private networks. The providers stay on HTTPS here as well.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">opencode.ai</domain>
+        <domain includeSubdomains="true">commandcode.ai</domain>
+        <domain includeSubdomains="true">deepseek.com</domain>
+        <domain includeSubdomains="true">z.ai</domain>
+    </domain-config>
+</network-security-config>

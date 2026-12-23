@@ -7,7 +7,10 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.net.Uri
 import android.os.SystemClock
+import android.view.inspector.WindowInspector
+import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,6 +31,7 @@ import net.ramadas.aiglances.ui.MainActivity
 import net.ramadas.aiglances.ui.WidgetEditorActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -52,7 +56,10 @@ class ScreenshotTest {
     @Before
     fun setUp() {
         device.setOrientationNatural()
-        runBlocking { Demo.start(app) }
+        runBlocking {
+            Demo.clear(app)
+            Demo.start(app)
+        }
     }
 
     @After
@@ -121,6 +128,65 @@ class ScreenshotTest {
         open(MainActivity.intent(app))
         find(By.textContains("every 30 min"))
         save("settings-with-widgets")
+    }
+
+    /**
+     * The default setup, against a real companion server with made-up figures. The script that starts it passes its
+     * address and token as `serverUrl` and `serverToken`.
+     */
+    @Test
+    fun companionServer() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val url = arguments.getString("serverUrl")
+        val token = arguments.getString("serverToken")
+        assumeTrue("No companion server to test with", url != null && token != null)
+        wallpaper(dark = false)
+        runBlocking { Demo.clear(app) }
+        open(MainActivity.intent(app))
+        find(By.text("Set up the server"))
+        save("server-start")
+
+        // Like a camera that read the server's QR code.
+        fun link(token: String) = Intent(Intent.ACTION_VIEW, "aiglances://server?url=${Uri.encode(url)}&token=$token".toUri())
+        open(link("x".repeat(43)))
+        find(By.text(url!!))
+        saveSecure("server-setup")
+        find(By.text("Connect")).click()
+        find(By.textContains("rejected the token"))
+        assertEquals(null, state.server)
+        open(link(token!!))
+        find(By.text("Connect")).click()
+        waitUntil("The server's providers didn't appear") { state.accounts.size == 7 }
+        assertEquals(true, state.accounts.values.all { it.fromServer })
+
+        for (night in listOf(false, true)) {
+            device.executeShellCommand("cmd uimode night " + if (night) "yes" else "no")
+            val suffix = if (night) "-dark" else ""
+            open(MainActivity.intent(app))
+            find(By.text("Claude"))
+            save("server-connected$suffix")
+            repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 8 / 10, device.displayWidth / 2, device.displayHeight * 2 / 10, 15) }
+            find(By.textContains("isn't installed on the server"))
+            save("server-more$suffix")
+            open(MainActivity.serverIntent(app))
+            find(By.text("Change"))
+            save("server-sheet$suffix")
+            open(MainActivity.intent(app, ProviderId.ANTIGRAVITY))
+            find(By.text("Server settings"))
+            save("server-provider$suffix")
+        }
+        device.executeShellCommand("cmd uimode night no")
+
+        val before = app.updater.placed().keys
+        open(WidgetEditorActivity.create(app, WidgetKind.LIST))
+        find(By.text("Add")).click()
+        find(By.text(Pattern.compile("add to home screen|add automatically", Pattern.CASE_INSENSITIVE))).click()
+        waitUntil("The list was not placed") { app.updater.placed().size > before.size }
+        firstPage()
+        repeat(PAGES) { page ->
+            save("server-home-${page + 1}")
+            nextPage()
+        }
     }
 
     /** The one without widgets. The home button may only return to the page that was open last, so swipe back. */
@@ -196,6 +262,17 @@ class ScreenshotTest {
         TestStorage().openOutputFile("$name.png").use { out ->
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "Could not encode $name" }
         }
+    }
+
+    /** Draws this app's windows, because a screenshot leaves out one that keeps a key secret. */
+    private fun saveSecure(name: String) {
+        val bitmap = Bitmap.createBitmap(device.displayWidth, device.displayHeight, Bitmap.Config.ARGB_8888)
+        instrumentation.runOnMainSync {
+            val canvas = Canvas(bitmap)
+            WindowInspector.getGlobalWindowViews().filter { it.isShown }.forEach { it.draw(canvas) }
+        }
+        bitmap.setHasAlpha(false)
+        TestStorage().openOutputFile("$name.png").use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private companion object {

@@ -34,6 +34,7 @@ class Formats(private val context: Context, private val now: Long = System.curre
     /** "5-hour", or what an amount means: "Used this month". */
     fun label(meter: Meter): String = when {
         meter.toolsOnly -> context.getString(R.string.window_tools, window(meter.window))
+        meter.scope != null -> context.getString(R.string.window_scoped, meter.scope, window(meter.window))
         meter.percent == null && meter.window == UsageWindow.MONTHLY ->
             context.getString(if (meter.amount?.isUsed == true) R.string.used_this_month else R.string.left_this_month)
         else -> window(meter.window)
