@@ -1,0 +1,94 @@
+package net.ramadas.aiglances
+
+import android.app.Activity
+import android.content.Context
+import android.os.Bundle
+import androidx.core.content.edit
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import net.ramadas.aiglances.data.Http
+import net.ramadas.aiglances.data.HttpResult
+import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.ui.MainActivity
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * Sample accounts for debug builds, to try the app without real keys. Only the servers are replaced: storage, adapters,
+ * refreshes and widgets are the real ones. Start it with
+ * `adb shell am start -n net.ramadas.aiglances/.DemoActivity`.
+ */
+object Demo {
+    private val PROVIDERS = listOf(
+        ProviderId.OPENCODE_GO, ProviderId.ZAI, ProviderId.COMMAND_CODE, ProviderId.COPILOT, ProviderId.DEEPSEEK,
+    )
+
+    private fun prefs(context: Context) = context.getSharedPreferences("demo", Context.MODE_PRIVATE)
+
+    fun isOn(context: Context) = prefs(context).getBoolean("on", false)
+
+    suspend fun start(app: App) {
+        prefs(app).edit { putBoolean("on", true) }
+        PROVIDERS.forEach { id ->
+            app.usage.connect(id, "demo-key", if (id == ProviderId.COPILOT) 7_000 else null)
+        }
+        app.accountsChanged()
+    }
+}
+
+/** Turns the demo on, then opens the app. */
+class DemoActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val app = application as App
+        app.scope.launch {
+            Demo.start(app)
+            startActivity(MainActivity.intent(this@DemoActivity))
+            finish()
+        }
+    }
+}
+
+/** Answers in the shapes the providers use, see the adapters. */
+object DemoHttp : Http {
+    override suspend fun get(url: String, headers: Map<String, String>): HttpResult {
+        delay(400)
+        if (headers["Authorization"] != "Bearer demo-key") return HttpResult(401, "{}")
+        val now = Instant.now()
+        fun iso(after: Duration) = now.plus(after).toString()
+        fun millis(after: Duration) = now.plus(after).toEpochMilli()
+        val body = when {
+            "opencode.ai" in url -> """
+                {"usage":{
+                  "rolling":{"status":"ok","percent":42,"resetsAt":"${iso(Duration.ofMinutes(130))}"},
+                  "weekly":{"status":"ok","percent":68,"resetsAt":"${iso(Duration.ofDays(3))}"},
+                  "monthly":{"status":"ok","percent":51,"resetsAt":"${iso(Duration.ofDays(12))}"}}}"""
+            "api.z.ai" in url -> """
+                {"code":200,"msg":"Operation successful","success":true,"data":{"level":"pro","limits":[
+                  {"type":"CREDIT_LIMIT","unit":3,"number":5,"usage":12000,"currentValue":10440,"remaining":1560,
+                   "percentage":87,"nextResetTime":${millis(Duration.ofMinutes(75))}},
+                  {"type":"CREDIT_LIMIT","unit":6,"number":1,"usage":60000,"currentValue":20400,"remaining":39600,
+                   "percentage":34,"nextResetTime":${millis(Duration.ofDays(5))}}]}}"""
+            url.endsWith("/whoami") -> """{"org":null,"user":{"id":"user_example"}}"""
+            "billing/credits" in url -> """
+                {"credits":{"monthlyCredits":57.4,"monthlyCreditsGranted":70,"purchasedCredits":0,"freeCredits":0},
+                 "windowLimits":{"limited":true,"exceeded":null,
+                  "fiveHour":{"used":1.7,"cap":14,"exceeded":false,"resetAt":${millis(Duration.ofMinutes(200))}},
+                  "weekly":{"used":8.05,"cap":35,"exceeded":false,"resetAt":${millis(Duration.ofDays(4))}}}}"""
+            "billing/subscriptions" in url -> """
+                {"success":true,"data":{"planId":"individual-goat","status":"active",
+                 "currentPeriodEnd":"${iso(Duration.ofDays(19))}"}}"""
+            url.endsWith("api.github.com/user") -> """{"login":"monalisa"}"""
+            "ai_credit/usage" in url -> """
+                {"timePeriod":{"year":2026},"user":"monalisa","usageItems":[
+                  {"product":"Copilot AI Credits","sku":"AI Credit","model":"GPT-5","unitType":"ai-credits",
+                   "pricePerUnit":0.01,"grossQuantity":6720,"grossAmount":67.2,"discountQuantity":6720,
+                   "discountAmount":67.2,"netQuantity":0,"netAmount":0}]}"""
+            "api.deepseek.com" in url -> """
+                {"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"12.40",
+                 "granted_balance":"0.00","topped_up_balance":"12.40"}]}"""
+            else -> return HttpResult(404, "{}")
+        }
+        return HttpResult(200, body.trimIndent())
+    }
+}
