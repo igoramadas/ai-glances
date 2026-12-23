@@ -38,7 +38,8 @@ fun serverUrl(typed: String): String? {
         return serverUrl("http://$text".let { if (url.port == -1 && url.rawPath.isNullOrEmpty()) "$it:$DEFAULT_PORT" else it })
     }
     val url = text.toUriOrNull() ?: return null
-    val isAddress = url.host != null && url.rawUserInfo == null && url.rawQuery == null && url.rawFragment == null
+    val isAddress = url.host != null && (url.port == -1 || url.port in 1..65_535) &&
+        url.rawUserInfo == null && url.rawQuery == null && url.rawFragment == null
     return if (isAddress && url.scheme.lowercase() in setOf("http", "https")) "${url.scheme.lowercase()}://${url.rawAuthority}${url.rawPath}" else null
 }
 
