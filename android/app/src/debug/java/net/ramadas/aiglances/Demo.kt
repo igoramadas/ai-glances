@@ -17,7 +17,8 @@ import java.time.Instant
 /**
  * Sample accounts for debug builds, to try the app without real keys. Only the servers are replaced: storage, adapters,
  * refreshes and widgets are the real ones. Start it with
- * `adb shell am start -n net.ramadas.aiglances/.DemoActivity`.
+ * `adb shell am start -n net.ramadas.aiglances/.DemoActivity`. To use a companion server that runs with `--demo` instead
+ * of sample keys, add `--es url http://10.0.2.2:8377 --es token …`.
  */
 object Demo {
     private val PROVIDERS = listOf(
@@ -38,6 +39,22 @@ object Demo {
         }
         app.accountsChanged()
     }
+
+    /** Starts over with only the server. */
+    suspend fun startWithServer(app: App, url: String, token: String) {
+        clear(app)
+        withTimeoutOrNull(60_000) { while (!app.jobs.isOnline) delay(500) }
+        val error = app.usage.connectServer(url, token)
+        check(error == null) { "The demo could not connect the server: $error" }
+        app.accountsChanged()
+    }
+
+    suspend fun clear(app: App) {
+        prefs(app).edit { putBoolean("on", true) }
+        app.usage.disconnectServer()
+        PROVIDERS.forEach { app.usage.disconnect(it) }
+        app.accountsChanged()
+    }
 }
 
 /** Turns the demo on, then opens the app. */
@@ -46,7 +63,8 @@ class DemoActivity : Activity() {
         super.onCreate(savedInstanceState)
         val app = application as App
         app.scope.launch {
-            Demo.start(app)
+            val url = intent.getStringExtra("url")
+            if (url == null) Demo.start(app) else Demo.startWithServer(app, url, intent.getStringExtra("token").orEmpty())
             startActivity(MainActivity.intent(this@DemoActivity))
             finish()
         }
