@@ -136,7 +136,8 @@ fun SettingsScreen(
                 itemsIndexed(connected, key = { _, info -> info.id.name }) { index, info ->
                     Centered {
                         ConnectedItem(
-                            info, state.usage[info.id], state.accounts[info.id]?.fromServer == true, groupShape(index, connected.size),
+                            info, state.usage[info.id], state.server?.takeIf { state.accounts[info.id]?.fromServer == true },
+                            groupShape(index, connected.size),
                         ) {
                             onOpenProvider(info.id)
                         }
@@ -289,7 +290,8 @@ private fun AddWidgetRow(modifier: Modifier, onAdd: (WidgetKind) -> Unit) {
 private fun ConnectedItem(
     info: ProviderInfo,
     record: UsageRecord?,
-    fromServer: Boolean,
+    /** The server, when it is where this provider comes from. */
+    server: Server?,
     shape: RoundedCornerShape,
     onClick: () -> Unit,
 ) {
@@ -300,7 +302,10 @@ private fun ConnectedItem(
                 Monogram(info)
                 Column(Modifier.weight(1f)) {
                     Text(info.name, style = MaterialTheme.typography.titleMedium)
-                    val problem = problem(record, fromServer)
+                    // What is wrong with the server itself is said once, on the server.
+                    val problem = if (server?.error == null) problem(record, fromServer = server != null)
+                    else record?.fetchedAt?.takeIf { it > 0 }?.let { stringResource(R.string.status_failed_from, Formats(context).time(it)) }
+                        ?: stringResource(R.string.status_failed)
                     Text(
                         problem ?: record?.let { Formats(context).updated(it.fetchedAt) }.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
