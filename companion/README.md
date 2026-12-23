@@ -39,6 +39,8 @@ Scan the code with the phone's camera. If the camera only shows text, copy it an
 | DeepSeek | [Official API](https://api-docs.deepseek.com/api/get-user-balance) | An API key |
 | Command Code | Unofficial: the address its own command line app uses | An API key |
 | Z.ai | Unofficial: the address its own usage plugin uses | An API key |
+| Devin | Unofficial: the address its own command line and desktop apps use | A [personal access token](https://docs.devin.ai/api-reference/personal-access-tokens) from Settings > Devin API. It can do everything you can in Devin, so give it an expiration date. |
+| Capy | [Official API](https://docs.capy.ai/api-reference/usage/get-usage-balance) | An [API key](https://capy.ai/settings/api). Best for a service user with the `read_only` role and access to all projects. |
 
 - The first four appear by themselves when their command is installed for the user that runs the server. The server only runs the command. It never opens the tools' sign-in files.
 - None of these requests uses a model, so checking your usage doesn't use any of it. A tool that is too old to have the command is not asked, because it could take the word as a prompt.
@@ -62,7 +64,9 @@ Scan the code with the phone's camera. If the camera only shows text, copy it an
     "opencode-go": { "key": "…" },
     "command-code": { "key": "…" },
     "deepseek": { "key": "…" },
-    "zai": { "key": "…" }
+    "zai": { "key": "…" },
+    "devin": { "key": "…" },
+    "capy": { "key": "…" }
   }
 }
 ```
@@ -155,7 +159,7 @@ The app uses plain HTTP only for private addresses. For HTTPS the certificate ha
 }
 ```
 
-- All nine providers are always there, in the same order. One that fails doesn't affect the others.
+- All eleven providers are always there, in the same order. New ones are added at the end, and an app that doesn't know one leaves it out. One that fails doesn't affect the others.
 - `window`: `5h`, `daily`, `weekly`, `monthly` or `balance`.
 - `usedPercent`: from 0, or `null` when the provider reports no limit. `amount` then has what it does report, in a currency or `credits`, `used` or `left`.
 - `scope`: what the limit covers when that isn't the whole plan, like a group of models.

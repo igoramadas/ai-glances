@@ -9,9 +9,11 @@ import net.ramadas.aiglances.data.UsageError
 import net.ramadas.aiglances.data.UsageException
 import net.ramadas.aiglances.data.UsageReport
 import net.ramadas.aiglances.data.UsageWindow
+import net.ramadas.aiglances.providers.Capy
 import net.ramadas.aiglances.providers.CommandCode
 import net.ramadas.aiglances.providers.Copilot
 import net.ramadas.aiglances.providers.DeepSeek
+import net.ramadas.aiglances.providers.Devin
 import net.ramadas.aiglances.providers.OpenCodeGo
 import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.providers.Route
@@ -29,6 +31,7 @@ import java.time.Instant
 /** Response shapes come from the providers' docs, or from recorded answers in open-source trackers where noted. */
 class AdaptersTest {
     private val requested = mutableListOf<String>()
+    private val posted = mutableListOf<String>()
 
     private fun millis(iso: String) = Instant.parse(iso).toEpochMilli()
 
@@ -39,11 +42,13 @@ class AdaptersTest {
         allowance: Int? = null,
         now: String = "2026-12-23T12:00:00Z",
     ): UsageReport = runBlocking {
-        val http = Http { url, headers ->
+        val http = Http { url, headers, body ->
             requested += url
-            assertEquals("Bearer secret", headers["Authorization"])
-            val body = answers.firstOrNull { it.first in url }?.second
-            if (body == null) HttpResult(500, "") else HttpResult(status, body)
+            body?.let { posted += it }
+            // A key goes in the header or in the body, never both.
+            assertEquals(if (body == null) "Bearer secret" else null, headers["Authorization"])
+            val answer = answers.firstOrNull { it.first in url }?.second
+            if (answer == null) HttpResult(500, "") else HttpResult(status, answer)
         }
         fetch(UsageRequest("secret", millis(now), identity, allowance), http)
     }
@@ -101,12 +106,14 @@ class AdaptersTest {
     @Test
     fun `keys with invalid header characters are rejected before reaching the network`() {
         var calls = 0
-        val http = Http { _, _ -> calls++; HttpResult(200, "{}") }
-        listOf("", "sk-abc\ndef", "sk-abc…", "Bearer sk-abc").forEach { badKey ->
-            assertEquals(
-                UsageError.SIGN_IN,
-                failure { runBlocking { OpenCodeGo.fetch(UsageRequest(badKey, millis("2026-12-23T12:00:00Z")), http) } },
-            )
+        val http = Http { _, _, _ -> calls++; HttpResult(200, "{}") }
+        for (adapter in listOf(OpenCodeGo, Devin)) {
+            listOf("", "sk-abc\ndef", "sk-abc…", "Bearer sk-abc").forEach { badKey ->
+                assertEquals(
+                    UsageError.SIGN_IN,
+                    failure { runBlocking { adapter.fetch(UsageRequest(badKey, millis("2026-12-23T12:00:00Z")), http) } },
+                )
+            }
         }
         assertEquals(0, calls)
     }
@@ -295,12 +302,109 @@ class AdaptersTest {
         assertEquals(0.0, Copilot.read(creditItems(), identity = "monalisa").meters.single().amount!!.value, 0.0)
     }
 
+    // Devin: answers in tokscale and ai-usagebar
+
+    private fun devin(planStatus: String, status: Int = 200) =
+        Devin.read("/GetUserStatus" to """{"userStatus":{"email":"someone@example.com","planStatus":$planStatus}}""", status = status).meters
+
+    private val devinResets = """"dailyQuotaResetAtUnix":"1798012800","weeklyQuotaResetAtUnix":"1798358400""""
+    private val daily = millis("2026-12-23T08:00:00Z")
+    private val weekly = millis("2026-12-27T08:00:00Z")
+
+    @Test
+    fun `devin turns what remains into what is used, and says who asks`() {
+        val meters = devin(
+            """{"planInfo":{"planName":"Pro","billingStrategy":"BILLING_STRATEGY_QUOTA"},"dailyQuotaRemainingPercent":72,
+                "weeklyQuotaRemainingPercent":86,$devinResets,"overageBalanceMicros":"12500000"}""",
+        )
+        assertEquals(
+            listOf(
+                Meter(UsageWindow.DAILY, 28.0, resetsAt = daily),
+                Meter(UsageWindow.WEEKLY, 14.0, resetsAt = weekly),
+                Meter(UsageWindow.BALANCE, amount = Amount(12.5, "USD")),
+            ),
+            meters,
+        )
+        assertTrue(""""apiKey":"secret"""" in posted.single())
+        assertTrue(""""ideName":"ai-glances"""" in posted.single())
+    }
+
+    @Test
+    fun `devin leaves out a zero, so a reset without a figure is a used up quota`() {
+        assertEquals(
+            listOf(Meter(UsageWindow.DAILY, 100.0, resetsAt = daily), Meter(UsageWindow.WEEKLY, 50.0, resetsAt = weekly)),
+            devin("""{"weeklyQuotaRemainingPercent":50,$devinResets}"""),
+        )
+    }
+
+    @Test
+    fun `devin plans without a daily limit, or with only credits`() {
+        assertEquals(
+            listOf(Meter(UsageWindow.WEEKLY, 15.0, resetsAt = weekly)),
+            devin("""{"planInfo":{"hideDailyQuota":true},"dailyQuotaRemainingPercent":100,"weeklyQuotaRemainingPercent":85,$devinResets}"""),
+        )
+        assertEquals(
+            listOf(Meter(UsageWindow.BALANCE, amount = Amount(80.0, "USD"))),
+            devin("""{"planInfo":{"billingStrategy":"BILLING_STRATEGY_OTHER"},$devinResets,"overageBalanceMicros":"80000000"}"""),
+        )
+    }
+
+    @Test
+    fun `devin without usable figures is never zero`() {
+        assertEquals(UsageError.NO_ACCESS, failure { devin("""{"planInfo":{"planName":"Enterprise"}}""") })
+        assertEquals(UsageError.UNREADABLE, failure { devin("""{"dailyQuotaRemainingPercent":"NaN"}""") })
+        assertEquals(UsageError.UNREADABLE, failure { Devin.read("GetUserStatus" to "{}") })
+        assertEquals(UsageError.SIGN_IN, failure { devin("{}", status = 401) })
+    }
+
+    // Capy: https://docs.capy.ai/api-reference/usage/get-usage-balance
+
+    private val capyReset = "2027-01-03T00:00:00.000Z"
+    private val machines = """{"feature":"machine_minutes","unit":"minutes","granted":6000,"used":1500,"remaining":4500,"resetsAt":"$capyReset"}"""
+    private val reviews = """{"feature":"review_credits","unit":"credits","granted":250,"used":25,"remaining":225,"resetsAt":null}"""
+
+    private fun capy(granted: Number?, used: Number?, left: Number?, resetsAt: String?, vararg included: String, unlimited: Boolean = false) =
+        Capy.read(
+            "/api/v1/usage/balance" to """{"organization":{"id":"org_1","name":"Example"},"currency":"USD","grantedDollars":$granted,
+                "usedDollars":$used,"remainingDollars":$left,"unlimited":$unlimited,"resetsAt":${resetsAt?.let { "\"$it\"" }},
+                "included":[${included.joinToString()}]}""",
+        ).meters
+
+    @Test
+    fun `capy reports credits, what the plan includes and the balance`() {
+        val unknown = """{"feature":"something_new","unit":"things","granted":1,"used":1,"remaining":0,"resetsAt":null}"""
+        assertEquals(
+            listOf(
+                Meter(UsageWindow.MONTHLY, 25.0, resetsAt = millis(capyReset), scope = "Credits"),
+                Meter(UsageWindow.MONTHLY, 25.0, resetsAt = millis(capyReset), scope = "Machine time"),
+                Meter(UsageWindow.MONTHLY, 10.0, scope = "Reviews"),
+                Meter(UsageWindow.BALANCE, amount = Amount(150.0, "USD")),
+            ),
+            capy(200, 50, 150, capyReset, machines, reviews, unknown),
+        )
+    }
+
+    @Test
+    fun `capy has a percentage of credits only when they reset`() {
+        assertEquals(listOf(Meter(UsageWindow.BALANCE, amount = Amount(-2.5, "USD"))), capy(200, 202.5, -2.5, null))
+        // The free plan has no credits, only reviews.
+        assertEquals(listOf(Meter(UsageWindow.MONTHLY, 10.0, scope = "Reviews")), capy(null, null, null, null, reviews))
+    }
+
+    @Test
+    fun `capy without usable figures is never zero`() {
+        assertEquals(UsageError.NO_ACCESS, failure { capy(null, null, null, null, unlimited = true) })
+        assertEquals(UsageError.UNREADABLE, failure { capy(200, 50, 150, capyReset, machines.replace("1500", "\"NaN\"")) })
+        assertEquals(UsageError.UNREADABLE, failure { Capy.read("balance" to """{"unlimited":false,"included":[]}""") })
+        assertEquals(UsageError.NO_ACCESS, failure { Capy.read("balance" to """{"_tag":"capy/Forbidden"}""", status = 403) })
+    }
+
     // The list of providers
 
     @Test
     fun `keys only go to the host named in the app`() {
         val adapters = Providers.all.filter { it.adapter != null }
-        assertEquals(5, adapters.size)
+        assertEquals(7, adapters.size)
         adapters.forEach { info ->
             requested.clear()
             runCatching { info.adapter!!.read("api.github.com/user" to """{"login":"monalisa"}""") }

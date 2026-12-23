@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** The AI services the app knows. Names are saved in the state file, so never rename an entry. */
 @Serializable
-enum class ProviderId { CLAUDE, CHATGPT, ANTIGRAVITY, META, COPILOT, OPENCODE_GO, COMMAND_CODE, DEEPSEEK, ZAI }
+enum class ProviderId { CLAUDE, CHATGPT, ANTIGRAVITY, META, COPILOT, OPENCODE_GO, COMMAND_CODE, DEEPSEEK, ZAI, DEVIN, CAPY }
 
 @Serializable
 enum class UsageWindow { FIVE_HOUR, DAILY, WEEKLY, MONTHLY, BALANCE }

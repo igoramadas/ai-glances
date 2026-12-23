@@ -23,6 +23,7 @@ import java.time.Instant
 object Demo {
     private val PROVIDERS = listOf(
         ProviderId.OPENCODE_GO, ProviderId.ZAI, ProviderId.COMMAND_CODE, ProviderId.COPILOT, ProviderId.DEEPSEEK,
+        ProviderId.DEVIN, ProviderId.CAPY,
     )
 
     private fun prefs(context: Context) = context.getSharedPreferences("demo", Context.MODE_PRIVATE)
@@ -73,13 +74,14 @@ class DemoActivity : Activity() {
 
 /** Answers in the shapes the providers use, see the adapters. */
 object DemoHttp : Http {
-    override suspend fun get(url: String, headers: Map<String, String>): HttpResult {
+    override suspend fun request(url: String, headers: Map<String, String>, body: String?): HttpResult {
         delay(400)
-        if (headers["Authorization"] != "Bearer demo-key") return HttpResult(401, "{}")
+        if (headers["Authorization"] != "Bearer demo-key" && body?.contains("\"demo-key\"") != true) return HttpResult(401, "{}")
         val now = Instant.now()
         fun iso(after: Duration) = now.plus(after).toString()
         fun millis(after: Duration) = now.plus(after).toEpochMilli()
-        val body = when {
+        fun seconds(after: Duration) = now.plus(after).epochSecond
+        val answer = when {
             "opencode.ai" in url -> """
                 {"usage":{
                   "rolling":{"status":"ok","percent":42,"resetsAt":"${iso(Duration.ofMinutes(130))}"},
@@ -109,8 +111,20 @@ object DemoHttp : Http {
             "api.deepseek.com" in url -> """
                 {"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"12.40",
                  "granted_balance":"0.00","topped_up_balance":"12.40"}]}"""
+            "GetUserStatus" in url -> """
+                {"userStatus":{"planStatus":{"planInfo":{"planName":"Pro","billingStrategy":"BILLING_STRATEGY_QUOTA"},
+                  "dailyQuotaRemainingPercent":27,"dailyQuotaResetAtUnix":"${seconds(Duration.ofHours(9))}",
+                  "weeklyQuotaRemainingPercent":59,"weeklyQuotaResetAtUnix":"${seconds(Duration.ofDays(4))}",
+                  "overageBalanceMicros":"18500000"}}}"""
+            "api.capy.ai" in url -> """
+                {"organization":{"id":"org_example","name":"Example"},"currency":"USD","grantedDollars":100,"usedDollars":36,
+                 "remainingDollars":64,"unlimited":false,"resetsAt":"${iso(Duration.ofDays(11))}","included":[
+                  {"feature":"machine_minutes","unit":"minutes","granted":150000,"used":87000,"remaining":63000,
+                   "resetsAt":"${iso(Duration.ofDays(11))}"},
+                  {"feature":"review_credits","unit":"credits","granted":1250,"used":150,"remaining":1100,
+                   "resetsAt":"${iso(Duration.ofDays(11))}"}]}"""
             else -> return HttpResult(404, "{}")
         }
-        return HttpResult(200, body.trimIndent())
+        return HttpResult(200, answer.trimIndent())
     }
 }

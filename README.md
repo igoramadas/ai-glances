@@ -10,7 +10,7 @@ Each widget has its own theme (Material or Glass), background color, transparenc
 
 ## Connect your providers
 
-The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all nine providers, and the app gets everything with one request.
+The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all eleven providers, and the app gets everything with one request.
 
 ```bash
 cd companion
@@ -18,7 +18,7 @@ npm install
 npm start
 ```
 
-Without a computer that is always on, you can give the app an API key for five of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
+Without a computer that is always on, you can give the app an API key for seven of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
 
 AI Glances shows only what a provider reports. It never estimates a percentage.
 
@@ -33,6 +33,8 @@ AI Glances shows only what a provider reports. It never estimates a percentage.
 | DeepSeek | Yes | Yes, [official API](https://api-docs.deepseek.com/api/get-user-balance) | Balance. DeepSeek is pay as you go and has no limits to show. |
 | Command Code | Yes | Yes, unofficial: the address its own command line app uses | 5-hour, weekly and monthly limits |
 | Z.ai | Yes | Yes, unofficial: the address its own usage plugin uses | 5-hour and weekly limits, and others when your plan has them |
+| Devin | Yes | Yes, unofficial: the address its own command line and desktop apps use. The [official API](https://docs.devin.ai/api-reference/v3/consumption/organizations-consumption-daily) is for Enterprise plans only. | Daily and weekly limits, and the balance of on-demand credits. Max has no daily limit, and Teams only has credits. |
+| Capy | Yes | Yes, [official API](https://docs.capy.ai/api-reference/usage/get-usage-balance) | Credits, machine time and reviews used this month, and the balance. Figures are for the whole organization. |
 
 The app says the same on each provider's screen. Unofficial addresses can change or stop working at any time. The routes and terms were checked in December 2026.
 

@@ -117,7 +117,7 @@ class UsageRepositoryTest {
     private var time = 1_000_000L
 
     private fun TestScope.repository(adapter: UsageAdapter) = UsageRepository(
-        store, credentials, Http { _, _ -> HttpResult(200, "{}") }, this, { online }, { time }, { adapter },
+        store, credentials, Http { _, _, _ -> HttpResult(200, "{}") }, this, { online }, { time }, { adapter },
     )
 
     @Test

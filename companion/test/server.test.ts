@@ -123,7 +123,7 @@ test("usage needs the token, health doesn't", async (t) => {
   const body = await response.json() as { version: number; providers: object[] }
   assert.equal(body.version, 1)
   assert.deepEqual(Object.keys(body.providers[0]!), ["id", "name", "readAt", "limits", "error"])
-  assert.equal(body.providers.length, 9)
+  assert.equal(body.providers.length, 11)
 
   assert.deepEqual(await (await get("/health")).json(), { status: "ok" })
   assert.equal((await get("/v1/usage", `Bearer ${TOKEN}`, "POST")).status, 405)
@@ -162,10 +162,10 @@ test("environment variables win over the file", () => {
   const token = newToken()
   const config = parseConfig(
     { token: TOKEN, port: 1, providers: { "opencode-go": { key: "file" }, copilot: { key: "file", monthlyAllowance: 1500 } } },
-    { AIGLANCES_TOKEN: token, AIGLANCES_PORT: "9000", AIGLANCES_HOST: "10.0.0.2", AIGLANCES_KEY_OPENCODE_GO: "env" },
+    { AIGLANCES_KEY_DEVIN: "env", AIGLANCES_TOKEN: token, AIGLANCES_PORT: "9000", AIGLANCES_HOST: "10.0.0.2", AIGLANCES_KEY_OPENCODE_GO: "env" },
   )
   assert.deepEqual([config.token, config.port, config.host], [token, 9000, "10.0.0.2"])
-  assert.equal(config.providers["opencode-go"].key, "env")
+  assert.deepEqual([config.providers["opencode-go"].key, config.providers.devin.key], ["env", "env"])
   assert.deepEqual([config.providers.copilot.key, config.providers.copilot.monthlyAllowance], ["file", 1500])
 })
 

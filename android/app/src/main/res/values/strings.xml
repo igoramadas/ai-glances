@@ -105,7 +105,7 @@
 
     <!-- Provider sheet -->
     <string name="api_key">API key</string>
-    <string name="github_token">Access token</string>
+    <string name="access_token">Access token</string>
     <string name="show_key">Show</string>
     <string name="hide_key">Hide</string>
     <string name="get_key">Get a key</string>
@@ -133,11 +133,15 @@
     <string name="notes_commandcode">Uses the same address as Command Code\'s own command line app. It isn\'t in their docs, so it may change or stop working. Their terms restrict automated requests without naming this case.</string>
     <string name="notes_deepseek">Uses DeepSeek\'s balance API. DeepSeek is pay as you go, so it shows the money you have left instead of a percentage.</string>
     <string name="notes_zai">Uses the same address as Z.ai\'s own usage plugin. It isn\'t in their API docs, so it may change or stop working. Z.ai limits the coding plan to supported tools; AI Glances only reads the quota and uses none of it.</string>
+    <string name="notes_devin">Uses the same address as Devin\'s own command line and desktop apps. It isn\'t in their docs, so it may change or stop working. Their terms forbid scraping without naming this case. Devin\'s official API reports usage only for Enterprise plans.</string>
+    <string name="notes_capy">Uses Capy\'s usage API. The figures are for your whole organization: credits from your plan and purchases, machine time and reviews.</string>
     <string name="steps_copilot">Create a token on GitHub. The link fills in the only permission it needs, \"Plan: read\". Then paste it here.</string>
     <string name="steps_opencode">In the OpenCode Console, create a personal API key in the workspace that has Go. Then paste it here.</string>
     <string name="steps_commandcode">Create an API key in Command Code\'s settings. Then paste it here.</string>
     <string name="steps_deepseek">Create an API key on DeepSeek\'s platform. Then paste it here.</string>
     <string name="steps_zai">Create an API key in the Z.ai console, with the account that has the coding plan. Then paste it here.</string>
+    <string name="steps_devin">In Devin\'s settings, open Devin API, then PATs, and create a personal access token. It can do everything you can in Devin, so give it an expiration date. Then paste it here.</string>
+    <string name="steps_capy">In Capy\'s API settings, create a key for a service user with the \"read_only\" role and access to all projects. A key for one project can\'t read the balance. Then paste it here.</string>
 
     <!-- Widget editor -->
     <string name="new_widget">New widget</string>

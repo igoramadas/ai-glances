@@ -2,11 +2,13 @@ import type { Run } from "../command.ts"
 import type { Fetch } from "../http.ts"
 import type { Limit, ProviderId } from "../types.ts"
 import { readAntigravity } from "./antigravity.ts"
+import { readCapy } from "./capy.ts"
 import { readChatGpt } from "./chatgpt.ts"
 import { readClaude } from "./claude.ts"
 import { readCommandCode } from "./command-code.ts"
 import { readCopilot } from "./copilot.ts"
 import { readDeepSeek } from "./deepseek.ts"
+import { readDevin } from "./devin.ts"
 import { readMeta } from "./meta.ts"
 import { readOpenCodeGo } from "./opencode-go.ts"
 import { readZai } from "./zai.ts"
@@ -32,4 +34,6 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
   "command-code": { name: "Command Code", command: null, read: readCommandCode },
   deepseek: { name: "DeepSeek", command: null, read: readDeepSeek },
   zai: { name: "Z.ai", command: null, read: readZai },
+  devin: { name: "Devin", command: null, read: readDevin },
+  capy: { name: "Capy", command: null, read: readCapy },
 }

@@ -20,6 +20,11 @@ export const readDemo: Read = async (id) => {
     ],
     "opencode-go": () => [used("5h", 18, 2.8), used("weekly", 51, 60), used("monthly", 44, 290)],
     deepseek: () => [limit("balance", { amount: { value: 12.4, unit: "USD", kind: "left" } })],
+    devin: () => [used("daily", 73, 11), used("weekly", 41, 59), limit("balance", { amount: { value: 18.5, unit: "USD", kind: "left" } })],
+    capy: () => [
+      used("monthly", 36, 250, "Credits"), used("monthly", 58, 250, "Machine time"), used("monthly", 12, 250, "Reviews"),
+      limit("balance", { amount: { value: 64, unit: "USD", kind: "left" } }),
+    ],
     zai: () => { throw new UsageError("sign_in", "The key was rejected. Set a new one on the server.") },
   }
   const sample = samples[id]

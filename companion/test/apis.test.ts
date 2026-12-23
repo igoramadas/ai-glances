@@ -1,9 +1,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { ApiReader } from "../src/providers/index.ts"
+import { readCapy } from "../src/providers/capy.ts"
 import { readCommandCode } from "../src/providers/command-code.ts"
 import { readCopilot } from "../src/providers/copilot.ts"
 import { readDeepSeek } from "../src/providers/deepseek.ts"
+import { readDevin } from "../src/providers/devin.ts"
 import { readOpenCodeGo } from "../src/providers/opencode-go.ts"
 import { readZai } from "../src/providers/zai.ts"
 import { UsageError, type ErrorCode } from "../src/types.ts"
@@ -44,10 +46,12 @@ test("http statuses become error codes", async () => {
 })
 
 test("a key that can't be a header is rejected without a request", async () => {
-  for (const key of ["", "sk-a\nb", "sk-…", "Bearer sk"]) {
-    const { fetch, urls } = fakeFetch({})
-    await assert.rejects(readOpenCodeGo(fetch, { key, monthlyAllowance: null }, NOW), failsWith("sign_in"))
-    assert.equal(urls.length, 0)
+  for (const reader of [readOpenCodeGo, readDevin]) {
+    for (const key of ["", "sk-a\nb", "sk-…", "Bearer sk"]) {
+      const { fetch, urls } = fakeFetch({})
+      await assert.rejects(reader(fetch, { key, monthlyAllowance: null }, NOW), failsWith("sign_in"))
+      assert.equal(urls.length, 0)
+    }
   }
 })
 
@@ -110,4 +114,68 @@ test("z.ai reports failures inside a 200", async () => {
     await assert.rejects(read(readZai, { limit: { success: false, code } }), failsWith(error))
   }
   await assert.rejects(read(readZai, { limit: { success: true, data: { limits: [] } } }), failsWith("no_access"))
+})
+
+const devin = (planStatus: object, status?: number) => read(readDevin, { GetUserStatus: { userStatus: { planStatus } } }, null, status)
+const pro = { planName: "Pro", billingStrategy: "BILLING_STRATEGY_QUOTA" }
+const resets = { dailyQuotaResetAtUnix: "1798012800", weeklyQuotaResetAtUnix: "1798358400" }
+const [daily, weekly] = ["2026-12-23T08:00:00.000Z", "2026-12-27T08:00:00.000Z"]
+const money = (value: number) => ({ value, unit: "USD", kind: "left" })
+
+test("devin turns what remains into what is used, and says who asks", async () => {
+  const planStatus = { planInfo: pro, dailyQuotaRemainingPercent: 72, weeklyQuotaRemainingPercent: 86, ...resets, overageBalanceMicros: "12500000" }
+  const { fetch, bodies } = fakeFetch({ GetUserStatus: { userStatus: { email: "someone@example.com", planStatus } } })
+  const limits = await readDevin(fetch, { key: "secret", monthlyAllowance: null }, NOW)
+  assert.deepEqual(limits.slice(0, 2), [used("daily", 28, daily), used("weekly", 14, weekly)])
+  assert.deepEqual([limits.length, limits[2]?.window, limits[2]?.amount], [3, "balance", money(12.5)])
+  const { metadata } = bodies[0] as { metadata: Record<string, string> }
+  assert.deepEqual([metadata.apiKey, metadata.ideName], ["secret", "ai-glances"])
+})
+
+test("devin leaves out a zero, so a reset without a figure is a used up quota", async () => {
+  assert.deepEqual(await devin({ planInfo: pro, weeklyQuotaRemainingPercent: 50, ...resets }), [used("daily", 100, daily), used("weekly", 50, weekly)])
+})
+
+test("devin plans without a daily limit, or with only credits", async () => {
+  const max = { ...pro, hideDailyQuota: true }
+  assert.deepEqual(await devin({ planInfo: max, dailyQuotaRemainingPercent: 100, weeklyQuotaRemainingPercent: 85, ...resets }), [used("weekly", 15, weekly)])
+  const teams = await devin({ planInfo: { billingStrategy: "BILLING_STRATEGY_OTHER" }, ...resets, overageBalanceMicros: "80000000" })
+  assert.deepEqual(teams.map(({ window, amount }) => [window, amount]), [["balance", money(80)]])
+})
+
+test("devin without usable figures is never zero", async () => {
+  await assert.rejects(devin({ planInfo: { planName: "Enterprise" } }), failsWith("no_access"))
+  await assert.rejects(devin({ dailyQuotaRemainingPercent: "NaN" }), failsWith("unreadable"))
+  await assert.rejects(read(readDevin, { GetUserStatus: {} }), failsWith("unreadable"))
+  await assert.rejects(devin({}, 401), failsWith("sign_in"))
+})
+
+// From https://docs.capy.ai/api-reference/usage/get-usage-balance
+const RESET = "2027-01-03T00:00:00.000Z"
+const included = [
+  { feature: "machine_minutes", unit: "minutes", granted: 6000, used: 1500, remaining: 4500, resetsAt: RESET },
+  { feature: "review_credits", unit: "credits", granted: 250, used: 25, remaining: 225, resetsAt: null },
+  { feature: "something_new", unit: "things", granted: 1, used: 1, remaining: 0, resetsAt: null },
+]
+const balance = { currency: "USD", grantedDollars: 200, usedDollars: 50, remainingDollars: 150, unlimited: false, resetsAt: RESET, included }
+const none = { grantedDollars: null, usedDollars: null, remainingDollars: null, resetsAt: null }
+
+test("capy reports credits, what the plan includes and the balance", async () => {
+  const limits = await read(readCapy, { "/api/v1/usage/balance": balance })
+  assert.deepEqual(limits.slice(0, 3), [used("monthly", 25, RESET, "Credits"), used("monthly", 25, RESET, "Machine time"), used("monthly", 10, null, "Reviews")])
+  assert.deepEqual([limits.length, limits[3]?.window, limits[3]?.amount], [4, "balance", money(150)])
+})
+
+test("capy has a percentage of credits only when they reset", async () => {
+  const bought = await read(readCapy, { balance: { ...balance, resetsAt: null, remainingDollars: -2.5, included: [] } })
+  assert.deepEqual(bought.map(({ window, usedPercent, amount }) => [window, usedPercent, amount]), [["balance", null, money(-2.5)]])
+  // The free plan has no credits, only reviews.
+  assert.deepEqual(await read(readCapy, { balance: { ...balance, ...none, included: [included[1]] } }), [used("monthly", 10, null, "Reviews")])
+})
+
+test("capy without usable figures is never zero", async () => {
+  await assert.rejects(read(readCapy, { balance: { ...balance, ...none, unlimited: true, included: [] } }), failsWith("no_access"))
+  await assert.rejects(read(readCapy, { balance: { ...balance, included: [{ ...included[0], used: "NaN" }] } }), failsWith("unreadable"))
+  await assert.rejects(read(readCapy, { balance: { unlimited: false, included: [] } }), failsWith("unreadable"))
+  await assert.rejects(read(readCapy, { balance: { _tag: "capy/Forbidden" } }, null, 403), failsWith("no_access"))
 })
