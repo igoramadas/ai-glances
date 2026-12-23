@@ -11,6 +11,8 @@ import android.util.SizeF
 import android.util.TypedValue
 import androidx.core.graphics.createBitmap
 import net.ramadas.aiglances.R
+import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
  * The light on a pane of glass: a soft sheen from above and a bright rim where light catches the edge. Android widgets
@@ -22,8 +24,12 @@ fun glassOverlay(resources: Resources, size: SizeF): Bitmap {
     fun px(dp: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics)
     val width = px(size.width).coerceAtLeast(1f)
     val height = px(size.height).coerceAtLeast(1f)
-    val bitmap = createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ALPHA_8)
-    val canvas = Canvas(bitmap)
+    // An update has a limit for all its bitmaps, and it can hold one for each of four sizes.
+    val scale = min(1f, sqrt(MAX_GLASS / (width * height)))
+    val bitmap = createBitmap(
+        (width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ALPHA_8,
+    )
+    val canvas = Canvas(bitmap).apply { scale(bitmap.width / width, bitmap.height / height) }
     val radius = resources.getDimension(R.dimen.widget_radius)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -61,6 +67,9 @@ fun pieMask(resources: Resources, percent: Double, diameter: Float): Bitmap {
     Canvas(bitmap).drawArc(circle, -90f, (percent * 3.6).toFloat().coerceIn(0f, 360f), true, Paint(Paint.ANTI_ALIAS_FLAG))
     return bitmap
 }
+
+/** In pixels, about a large widget on a phone. Larger ones are scaled up, which only softens the rim. */
+private const val MAX_GLASS = 1_000_000f
 
 /** In pixels. Larger pies are scaled up, which doesn't show at that size. */
 private const val MAX_PIE = 512
