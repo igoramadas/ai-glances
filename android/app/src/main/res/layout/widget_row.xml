@@ -43,6 +43,7 @@
             android:text="@string/sample_percent" />
     </LinearLayout>
 
+    <!-- Never saved: rows share this ID, so a launcher that restarts would restore one row's progress to all of them. -->
     <ProgressBar
         android:id="@+id/row_bar"
         style="@android:style/Widget.ProgressBar.Horizontal"
@@ -52,7 +53,8 @@
         android:max="1000"
         android:minHeight="8dp"
         android:progress="680"
-        android:progressDrawable="@drawable/widget_bar" />
+        android:progressDrawable="@drawable/widget_bar"
+        android:saveEnabled="false" />
 
     <TextView
         android:id="@+id/row_detail_below"
