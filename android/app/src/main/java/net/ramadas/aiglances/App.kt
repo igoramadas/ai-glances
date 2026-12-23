@@ -30,15 +30,30 @@ class App : Application() {
     /** Refreshes [ids] and redraws every widget that shows them. */
     suspend fun refresh(ids: Collection<ProviderId>) {
         if (ids.isEmpty()) return
+        val before = store.data.first()
         usage.refresh(ids)
         val state = store.data.first()
-        updater.update(state, state.widgets.filterValues { it.providers.any(ids::contains) }.keys)
+        // An answer from the server is about all of its providers, and can add or remove some.
+        val all = ids.any { before.accounts[it]?.fromServer == true }
+        updater.update(state, state.widgets.filterValues { all || it.providers.any(ids::contains) }.keys)
+        if (state.accounts.keys != before.accounts.keys) jobs.update(state)
         if (ids.any { state.usage[it]?.error == UsageError.OFFLINE } && state.widgets.isNotEmpty()) {
             jobs.refreshWhenOnline()
         }
     }
 
-    /** Call after connecting or disconnecting a provider. */
+    /** Refreshes everything that is connected. */
+    suspend fun refreshAll() {
+        val state = store.data.first()
+        // Without any provider from the server, nothing else asks whether it has one now.
+        if (state.server != null && state.accounts.values.none { it.fromServer }) {
+            usage.refreshServer()
+            accountsChanged()
+        }
+        refresh(state.accounts.keys)
+    }
+
+    /** Call after connecting or disconnecting a provider or the server. */
     suspend fun accountsChanged() {
         val state = store.data.first()
         updater.update(state, state.widgets.keys)
