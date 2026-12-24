@@ -18,9 +18,17 @@ permissions:
 
 jobs:
   screenshots:
-    name: Simulator screenshots
+    name: ${{ matrix.name }}
     runs-on: macos-26
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iphone
+            device: iPhone 17 Pro
+          - name: ipad
+            device: iPad Pro 11-inch (M5)
     defaults:
       run:
         working-directory: ios
@@ -36,39 +44,38 @@ jobs:
           brew install --quiet xcodegen
           xcodegen generate
 
-      # One job for both devices, so that the app is built once.
-      - name: Take screenshots on an iPhone and an iPad
+      - name: Start the simulator
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          # The newest iOS that the runner has for it.
+          id=$(xcrun simctl list devices available | grep -F "$DEVICE (" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "DEVICE_ID=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+
+      - name: Take screenshots
         env:
           TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screenshots
         run: |
-          options=(-project AIGlances.xcodeproj -scheme AIGlancesScreenshots -derivedDataPath build
-            -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=-)
-          xcodebuild build-for-testing -quiet "${options[@]}" -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64
-          result=0
-          for device in "iPhone 17 Pro" "iPad Pro 11-inch (M5)"; do
-            # The newest iOS that the runner has for it.
-            id=$(xcrun simctl list devices available | grep -F "$device (" | tail -1 | grep -oE "[0-9A-F-]{36}")
-            xcrun simctl boot "$id"
-            xcrun simctl bootstatus "$id" -b >/dev/null
-            xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-            xcodebuild test-without-building "${options[@]}" -destination "platform=iOS Simulator,id=$id" \
-              -resultBundlePath "$RUNNER_TEMP/results/${device%% *}.xcresult" || result=1
-            xcrun simctl shutdown "$id"
-          done
-          exit $result
+          xcodebuild test -project AIGlances.xcodeproj -scheme AIGlancesScreenshots -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -resultBundlePath "$RUNNER_TEMP/screenshots.xcresult" \
+            -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=-
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-screenshots
+          name: ios-screenshots-${{ matrix.name }}
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: warn
 
+      # Attachments say what was on the screen when a test failed.
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-ui-test-results
-          path: ${{ runner.temp }}/results
+          name: ios-ui-test-results-${{ matrix.name }}
+          path: ${{ runner.temp }}/screenshots.xcresult
           if-no-files-found: ignore
