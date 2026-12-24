@@ -36,6 +36,14 @@ struct Meter: Codable, Equatable, Sendable {
 struct UsageReport: Codable, Equatable, Sendable {
     var meters: [Meter]
     var identity: String?
+
+    /// Works out how much of the user's own monthly allowance was used. Nil shows only the amount.
+    mutating func measure(against allowance: Int?) {
+        for index in meters.indices {
+            guard let amount = meters[index].amount, amount.isUsed else { continue }
+            meters[index].percent = allowance.flatMap { $0 > 0 ? amount.value / Double($0) * 100 : nil }
+        }
+    }
 }
 
 enum UsageError: String, Codable, Sendable {

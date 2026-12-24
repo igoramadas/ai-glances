@@ -86,9 +86,11 @@ actor UsageRepository {
     }
 
     /// Nil shows the amount used instead of a percentage.
-    func setAllowance(_ id: ProviderId, _ allowance: Int?) async throws {
-        try store.update { $0.accounts[id]?.monthlyAllowance = allowance }
-        try await refresh([id])
+    func setAllowance(_ id: ProviderId, _ allowance: Int?) throws {
+        try store.update {
+            $0.accounts[id]?.monthlyAllowance = allowance
+            $0.usage[id]?.report?.measure(against: allowance)
+        }
     }
 
     /// Checks the server at `url` and saves it only when it answers. Returns what went wrong, or nil.
@@ -161,7 +163,10 @@ actor UsageRepository {
         let result = record
         try store.update {
             // The provider was disconnected, or connected with another key, while this ran.
-            if $0.accounts[id]?.connectedAt == account.connectedAt { $0.usage[id] = result }
+            guard let current = $0.accounts[id], current.connectedAt == account.connectedAt else { return }
+            $0.usage[id] = result
+            // The user changed the allowance while this ran.
+            if current.monthlyAllowance != account.monthlyAllowance { $0.usage[id]?.report?.measure(against: current.monthlyAllowance) }
         }
     }
 }

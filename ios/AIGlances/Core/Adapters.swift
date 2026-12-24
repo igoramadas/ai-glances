@@ -44,17 +44,10 @@ enum Copilot {
         let items = try required(try await http.getJson(url, key: request.key, headers: headers).objects("usageItems"))
         let used = try items.filter { $0.text("unitType")?.lowercased() == "ai-credits" }
             .reduce(0.0) { $0 + (try required($1.number("grossQuantity"))) }
-        return UsageReport(
-            meters: [
-                Meter(
-                    window: .monthly,
-                    percent: request.monthlyAllowance.flatMap { $0 > 0 ? used / Double($0) * 100 : nil },
-                    amount: Amount(value: used, isUsed: true),
-                    resetsAt: calendar.date(byAdding: .month, value: 1, to: start)
-                ),
-            ],
-            identity: user
-        )
+        let reset = calendar.date(byAdding: .month, value: 1, to: start)
+        var report = UsageReport(meters: [Meter(window: .monthly, amount: Amount(value: used, isUsed: true), resetsAt: reset)], identity: user)
+        report.measure(against: request.monthlyAllowance)
+        return report
     }
 }
 

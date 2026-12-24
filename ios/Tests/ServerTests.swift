@@ -299,6 +299,29 @@ struct RepositoryTests {
         #expect(try state.usage[.zai] == expected)
     }
 
+    @Test func aNewAllowanceCountsRightAwayAndDuringARefresh() async throws {
+        let repository = repository()
+        own.value = { request in
+            var report = UsageReport(meters: [Meter(window: .monthly, amount: Amount(value: 750, isUsed: true))])
+            report.measure(against: request.monthlyAllowance)
+            return report
+        }
+        _ = try await repository.connect(.copilot, key: "key", monthlyAllowance: 1500)
+        #expect(try percent(.copilot) == 50)
+        // Without a connection too.
+        let answer = own.value
+        own.value = { _ in throw UsageFailure(error: .offline) }
+        try await repository.setAllowance(.copilot, 3000)
+        #expect(try percent(.copilot) == 25)
+        own.value = { request in
+            try await repository.setAllowance(.copilot, nil)
+            return try await answer(request)
+        }
+        try await repository.refresh([.copilot])
+        #expect(try state.usage[.copilot]?.report?.meters.first?.percent == nil)
+        #expect(try state.usage[.copilot]?.error == nil)
+    }
+
     @Test func aPauseTheProviderAskedForIsKept() async throws {
         let repository = repository()
         _ = try await repository.connect(.zai, key: "key", monthlyAllowance: nil)
@@ -331,6 +354,7 @@ struct RepositoryTests {
         #expect(try await repository.connect(.copilot, key: "good", monthlyAllowance: 7000) == nil)
         try await repository.setAllowance(.copilot, 1500)
         #expect(try state.accounts[.copilot]?.monthlyAllowance == 1500)
+        try await repository.refresh([.copilot])
         #expect(try await repository.connect(.copilot, key: "other", monthlyAllowance: nil) == nil)
         #expect(seen.value == [nil, "monalisa", nil])
     }
