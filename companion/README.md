@@ -152,7 +152,7 @@ Plain HTTP isn't encrypted. Anyone who can watch the network can read the token,
 
 One case is easy to miss: on another Wi-Fi network, the phone still asks for the same address, like `192.168.1.20`. A device that has that address there receives the token. HTTPS avoids that, and so does a VPN address.
 
-The app uses plain HTTP only for private addresses. For HTTPS the certificate has to be one Android trusts, like the ones from Tailscale or Let's Encrypt. A self-signed one doesn't work.
+The app uses plain HTTP only for private addresses. For HTTPS the certificate has to be one the phone trusts, like the ones from Tailscale or Let's Encrypt. A self-signed one doesn't work.
 
 ## API
 
@@ -225,4 +225,4 @@ npm run typecheck
 npm start -- --demo     # made-up figures, for trying the app
 ```
 
-Node.js runs the TypeScript files directly, so there is no build step. To add a provider, write a reader in `src/providers/`, add it to `src/providers/index.ts` and `PROVIDER_IDS`, and to `CompanionServer.kt` in the app.
+Node.js runs the TypeScript files directly, so there is no build step. To add a provider, write a reader in `src/providers/`, add it to `src/providers/index.ts` and `PROVIDER_IDS`, and to `CompanionServer.kt` and `CompanionServer.swift` in the apps.

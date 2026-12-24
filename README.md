@@ -1,6 +1,8 @@
 # AI Glances
 
-Home screen widgets that show how much of your AI subscriptions you have used. Android comes first, in [`android/`](android). iOS will follow.
+Home screen widgets that show how much of your AI subscriptions you have used, for Android ([`android/`](android)) and for iPhone and iPad ([`ios/`](ios/README.md)).
+
+This page describes the Android app. The iOS app does the same; [its README](ios/README.md) says where iOS works differently.
 
 - **Square:** one provider, as a number or a pie.
 - **Bar:** one provider as a bar. Make it taller to see all of its limits.
@@ -91,7 +93,8 @@ adb shell am start -n net.ramadas.aiglances/.DemoActivity --es url http://10.0.2
 1. Add it to `ProviderId` in `data/Models.kt`.
 2. Write a `UsageAdapter` in `providers/` that turns the provider's answer into a `UsageReport`, with tests for its response shapes.
 3. Describe it in `providers/ProviderInfo.kt`, with an honest note about where the figures come from.
-4. Add it to the [companion server](companion/README.md#development) too.
+4. Do the same for [iOS](ios/README.md#add-a-provider).
+5. Add it to the [companion server](companion/README.md#development) too.
 
 ## License
 
