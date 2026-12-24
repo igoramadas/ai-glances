@@ -136,7 +136,7 @@ private struct SquareView: View {
                         Text(long)
                         Text(formats.resetDay(meter) ?? long)
                         // No reset time at all says more than half of one.
-                        Text(verbatim: "")
+                        Color.clear.frame(width: 0, height: 0)
                     }
                     .foregroundStyle(palette.textSecondary.color)
                 }
