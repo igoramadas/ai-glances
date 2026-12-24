@@ -1,0 +1,543 @@
+/* The look of ramadas.net: a black sky with a planet's edge, navy panels with thin blue lines, Geist and Geist Mono. */
+@font-face {
+    font-family: Geist;
+    src: url("fonts/geist.woff2") format("woff2");
+    font-weight: 400 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Geist Mono";
+    src: url("fonts/geist-mono.woff2") format("woff2");
+    font-weight: 400 500;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: dark light;
+    --ink: #000;
+    --paper: #fff;
+    --dim: #a9bcd2;
+    --quiet: #8593a5;
+    --line: rgba(120, 168, 230, 0.2);
+    --line-strong: rgba(126, 182, 255, 0.45);
+    --panel: #06101c;
+    --panel-raised: #0a1c2e;
+    --track: rgba(120, 168, 230, 0.2);
+    --accent: #7eb6ff;
+    --accent-ink: #03132a;
+    --high: #ffb02e;
+    --critical: #ff8a70;
+    --limb: #c5dcff;
+    --speckle: #608cc4;
+    --star: #fff;
+    --sans: Geist, system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --side: 18px;
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        --ink: #f3f7fc;
+        --paper: #06101c;
+        --dim: #3d4f66;
+        --quiet: #56677d;
+        --line: rgba(20, 66, 130, 0.18);
+        --line-strong: rgba(20, 80, 170, 0.5);
+        --panel: #fff;
+        --panel-raised: #e6eff9;
+        --track: rgba(20, 66, 130, 0.15);
+        --accent: #1a63c4;
+        --accent-ink: #fff;
+        --high: #955400;
+        --critical: #bb3018;
+        --limb: #5b93dc;
+        --speckle: #7ea9e0;
+        --star: #7d9cc4;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    height: 100%;
+    background: var(--ink);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    margin: 0;
+    color: var(--paper);
+    font: 400 16px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p,
+ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+h1,
+h2,
+strong {
+    font-weight: 500;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+/* Sky */
+
+.sky {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.planet {
+    position: absolute;
+    border: 1.5px solid var(--limb);
+    border-radius: 50%;
+    aspect-ratio: 1;
+}
+
+.planet::before,
+.stars {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--speckle);
+    -webkit-mask: url("planet.png") 0 0 / 192px;
+    mask: url("planet.png") 0 0 / 192px;
+    image-rendering: pixelated;
+}
+
+.stars {
+    background: var(--star);
+    -webkit-mask-image: url("stars.png");
+    mask-image: url("stars.png");
+    -webkit-mask-size: 512px;
+    mask-size: 512px;
+}
+
+/* Only at the top, because a star between words looks like a full stop. */
+.home .stars {
+    bottom: auto;
+    height: 120px;
+}
+
+.home .planet {
+    left: max(80px, 100% - 380px);
+    bottom: calc(100% - 108px);
+    width: 620px;
+}
+
+.login .planet {
+    left: calc(50% - 125vmax);
+    bottom: 62%;
+    width: 170vmax;
+}
+
+/* Shared parts */
+
+.top,
+main {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-right: max(var(--side), env(safe-area-inset-right));
+    padding-left: max(var(--side), env(safe-area-inset-left));
+}
+
+.brand,
+.login h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+}
+
+.caption {
+    color: var(--quiet);
+    font: 400 12px/1.5 var(--mono);
+    letter-spacing: 0.04em;
+}
+
+.panel {
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--panel);
+}
+
+button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: 500 16px/1 var(--sans);
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+button:hover {
+    background: var(--paper);
+    color: var(--ink);
+}
+
+button.quiet {
+    border-color: var(--line-strong);
+    background: var(--panel);
+    color: var(--paper);
+    font-size: 14px;
+}
+
+button.quiet:hover {
+    background: var(--panel-raised);
+}
+
+.error {
+    position: relative;
+    padding-left: 26px;
+    color: var(--critical);
+}
+
+.error::before {
+    content: "!";
+    position: absolute;
+    top: 0.2em;
+    left: 0;
+    width: 17px;
+    height: 17px;
+    border: 1.5px solid;
+    border-radius: 50%;
+    font: 500 11px/14px var(--mono);
+    text-align: center;
+}
+
+/* Login */
+
+.login main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding-top: 24px;
+    padding-bottom: 24px;
+}
+
+.login form {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    max-width: 360px;
+    padding: 24px;
+}
+
+.login h1 {
+    margin-bottom: 12px;
+    font-size: 22px;
+}
+
+.login label {
+    color: var(--dim);
+    font-size: 14px;
+}
+
+.login input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--quiet);
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 400 16px/1.2 var(--mono);
+}
+
+.login input:focus-visible {
+    border-color: var(--accent);
+    outline-offset: 0;
+}
+
+.login button {
+    margin-top: 8px;
+}
+
+/* Usage */
+
+.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: 16px;
+}
+
+.home main {
+    flex: 1;
+    padding-bottom: 48px;
+}
+
+.intro {
+    display: grid;
+    gap: 14px;
+    padding: 36px 0 32px;
+}
+
+.intro h1 {
+    font-size: clamp(3rem, 12vw, 4.8rem);
+    line-height: 0.95;
+    letter-spacing: -0.07em;
+}
+
+.lede {
+    max-width: 34em;
+    color: var(--dim);
+    font-size: 17px;
+    letter-spacing: -0.01em;
+}
+
+.lede span {
+    white-space: nowrap;
+}
+
+.lede strong {
+    color: var(--paper);
+}
+
+.empty {
+    max-width: 40em;
+    padding: 20px;
+    color: var(--dim);
+}
+
+.provider,
+.limit {
+    --level: var(--accent);
+}
+
+.provider {
+    display: grid;
+    gap: 16px;
+    padding: 22px 0;
+    border-top: 1px solid var(--line);
+}
+
+.who {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+}
+
+.who h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    line-height: 1.3;
+    letter-spacing: -0.03em;
+}
+
+.who h2::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--level);
+    box-shadow: 0 0 8px var(--level);
+}
+
+.who .caption {
+    padding-left: 17px;
+}
+
+.high {
+    --level: var(--high);
+}
+
+.critical,
+.failed {
+    --level: var(--critical);
+}
+
+.figures,
+.limits {
+    display: grid;
+    gap: 20px;
+}
+
+.limit {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    min-width: 0;
+}
+
+.figure,
+.notes {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 16px;
+}
+
+.label {
+    color: var(--dim);
+    font-size: 15px;
+}
+
+.value {
+    flex: none;
+    max-width: 100%;
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
+.value small {
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.notes {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    color: var(--quiet);
+    font-size: 14px;
+}
+
+.notes strong {
+    color: var(--level);
+}
+
+.none {
+    color: var(--quiet);
+}
+
+progress {
+    display: block;
+    width: 100%;
+    height: 8px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--track);
+    overflow: hidden;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+progress::-webkit-progress-bar {
+    background: none;
+}
+
+progress::-webkit-progress-value {
+    border-radius: 4px;
+    background: var(--level);
+}
+
+progress::-moz-progress-bar {
+    border-radius: 4px;
+    background: var(--level);
+}
+
+.old .limit {
+    --level: var(--quiet);
+}
+
+.old .value {
+    color: var(--dim);
+}
+
+.bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px max(var(--side), env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+}
+
+.others {
+    color: var(--quiet);
+    font-size: 14px;
+}
+
+@media (min-width: 700px) {
+    :root {
+        --side: 28px;
+    }
+
+    .limits {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px 32px;
+    }
+
+    .bar {
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 28px;
+    }
+}
+
+@media (min-width: 960px) {
+    .home .planet {
+        left: calc(50% - 63px);
+        bottom: calc(100% - 236px);
+        width: 1100px;
+    }
+
+    .intro {
+        padding: 44px 0 48px;
+    }
+
+    .provider {
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 32px;
+        padding: 24px 0;
+    }
+
+    .limits:has(> :nth-child(3):last-child) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* Windows' high contrast mode replaces colors, so the bars bring their own. */
+@media (forced-colors: active) {
+    progress {
+        forced-color-adjust: none;
+        --level: CanvasText;
+        --track: Canvas;
+        border: 1px solid CanvasText;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button {
+        transition: none;
+    }
+}

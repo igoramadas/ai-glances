@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto"
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises"
+import { randomBytes, randomInt } from "node:crypto"
+import { chmod, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { isAbsolute, join } from "node:path"
 import { isObject, type Json } from "./json.ts"
@@ -20,6 +20,8 @@ export interface Config {
   /** The address the phone uses, when it isn't http://host:port. */
   url: string | null
   token: string
+  /** For the homepage, which is off without one. */
+  password: string | null
   cacheMinutes: number
   providers: Record<ProviderId, ProviderSettings>
 }
@@ -32,7 +34,7 @@ type Env = Record<string, string | undefined>
 export const configFolder = (env: Env = process.env): string =>
   env.AIGLANCES_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "ai-glances")
 
-/** Reads config.json in [folder]. The first time, writes one with a new token. */
+/** Reads config.json in [folder]. The first time, writes one with a new token and password. */
 export async function loadConfig(folder: string, env: Env = process.env): Promise<Config> {
   const file = join(folder, "config.json")
   let content: string
@@ -43,28 +45,60 @@ export async function loadConfig(folder: string, env: Env = process.env): Promis
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new ConfigError(`Can't read ${file}`)
     const providers = Object.fromEntries(PROVIDER_IDS.filter((id) => !PROVIDERS[id].command).map((id) => [id, { key: "" }]))
-    content = JSON.stringify({ host: "127.0.0.1", port: 8377, token: newToken(), providers }, null, 2) + "\n"
+    content = JSON.stringify({ host: "127.0.0.1", port: 8377, token: newToken(), password: newPassword(), providers }, null, 2) + "\n"
     await mkdir(folder, { recursive: true, mode: 0o700 })
     await writeFile(file, content, { mode: 0o600, flag: "wx" })
   }
+  let config: Config
+  let root: Json
   try {
-    return parseConfig(JSON.parse(content), env)
+    root = JSON.parse(content) as Json
+    config = parseConfig(root, env)
   } catch (error) {
     // A parser's own message can quote the file, and with it a key.
     throw new ConfigError(`${file}: ${error instanceof ConfigError ? error.message : "this is not valid JSON"}`)
+  }
+  if (config.password === null) {
+    // From before there was a homepage, or emptied to get a new password.
+    const password = newPassword()
+    if (await replaceFile(file, JSON.stringify({ ...root, password }, null, 2) + "\n")) config.password = password
+  }
+  return config
+}
+
+/** Writes a copy first, so that the keys in the file can't get lost halfway. False when the file can't be changed. */
+async function replaceFile(file: string, content: string): Promise<boolean> {
+  const target = await realpath(file)
+  const copy = `${target}.${process.pid}.tmp`
+  try {
+    await writeFile(copy, content, { mode: 0o600 })
+    await rename(copy, target)
+    return true
+  } catch {
+    await rm(copy, { force: true }).catch(() => {})
+    return false
   }
 }
 
 export const newToken = () => randomBytes(32).toString("base64url")
 
+/** Four groups of five letters and digits that are hard to mix up, for typing it on a phone. About 99 bits. */
+export const newPassword = () =>
+  Array.from({ length: 4 }, () => Array.from({ length: 5 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[randomInt(31)]).join("")).join("-")
+
 /** Environment variables win over the file. */
 export function parseConfig(root: unknown, env: Env = {}): Config {
   if (!isObject(root)) throw new ConfigError("expected an object")
-  onlyKnown(root, ["host", "port", "url", "token", "cacheMinutes", "providers"], "")
+  onlyKnown(root, ["host", "port", "url", "token", "password", "cacheMinutes", "providers"], "")
   const token = env.AIGLANCES_TOKEN || root.token
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,}$/.test(token)) {
     throw new ConfigError('"token" needs at least 32 random letters, digits, "-" or "_"')
   }
+  const password = env.AIGLANCES_PASSWORD || (root.password ?? "")
+  if (typeof password !== "string" || (password !== "" && (password.length < 12 || password.length > 200))) {
+    throw new ConfigError('"password" needs 12 to 200 characters. Leave it empty to get a new random one')
+  }
+  if (password === token) throw new ConfigError('"password" and "token" must be different')
   const host = env.AIGLANCES_HOST || (root.host ?? "127.0.0.1")
   if (typeof host !== "string" || host === "") throw new ConfigError('"host" must be an address')
   const providers = root.providers ?? {}
@@ -75,6 +109,7 @@ export function parseConfig(root: unknown, env: Env = {}): Config {
     port: wholeNumber(env.AIGLANCES_PORT || (root.port ?? 8377), "port", 1, 65_535),
     url: parseUrl(env.AIGLANCES_URL || root.url),
     token,
+    password: password || null,
     cacheMinutes: wholeNumber(root.cacheMinutes ?? 5, "cacheMinutes", 1, 1440),
     providers: Object.fromEntries(PROVIDER_IDS.map((id) => [id, parseProvider(id, providers[id], env)])) as Config["providers"],
   }

@@ -1,6 +1,6 @@
 {
   "name": "ai-glances-companion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Serves the usage of your AI subscriptions to the AI Glances app",
   "private": true,
   "type": "module",
@@ -11,6 +11,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "link": "node src/main.ts link",
+    "password": "node src/main.ts password",
     "check": "node src/main.ts check",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc"

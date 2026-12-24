@@ -1,6 +1,6 @@
 # AI Glances companion server
 
-A small HTTP server for the computer where you use your AI tools. It reads the usage of all your providers and hands it to the [AI Glances app](../README.md) in one answer.
+A small HTTP server for the computer where you use your AI tools. It reads the usage of all your providers and hands it to the [AI Glances app](../README.md) in one answer. It also shows it on a [homepage](#homepage) for your browser.
 
 It needs [Node.js](https://nodejs.org) 22.18 or later, on Linux, macOS or WSL.
 
@@ -12,9 +12,10 @@ npm install
 npm start
 ```
 
-The first start writes `~/.config/ai-glances/config.json` with a random token. It listens on `127.0.0.1`, which only this computer can reach, so choose how your phone gets there:
+The first start writes `~/.config/ai-glances/config.json` with a random token for the app and a random password for the homepage. It listens on `127.0.0.1`, which only this computer can reach, so choose how your phone gets there:
 
 - **Tailscale or another HTTPS proxy (recommended).** Works everywhere and is encrypted. Keep `host` as it is, run `tailscale serve --bg 8377`, and set `url` to the `https://…ts.net` address it prints.
+- **Your own domain.** Put a reverse proxy with HTTPS in front, see [Reverse proxy](#reverse-proxy).
 - **Home network or VPN.** Set `host` to this computer's own address there, like `192.168.1.20`. See [Plain HTTP](#plain-http) first.
 
 Then connect the phone:
@@ -25,6 +26,16 @@ npm run link    # shows the address, the token and a QR code
 ```
 
 Scan the code with the phone's camera. If the camera only shows text, copy it and paste it into the app's Address field. You can also type the address and token.
+
+## Homepage
+
+Open the server's address in a browser, like `http://localhost:8377`, to see the same figures as bars. It is plain HTML and CSS, works on phones, and loads itself again every 5 minutes. Opening it doesn't ask the providers more often: it shares what was read for the app.
+
+It asks for a password, which `npm run password` shows. To choose your own, set `password` in the config file to 12 characters or more and restart the server. With an empty `password`, the next start writes a new random one.
+
+- A browser stays signed in for 30 days. "Sign out" or a restart of the server ends that, so a new password signs out every browser.
+- After 10 wrong passwords an address has to wait 15 minutes. Browsers that have signed in before are counted on their own, so strangers can't lock you out of those. New browsers from outside also share a limit of 200. If someone uses that up, sign in from your home network, straight at the server.
+- The password only opens the homepage, and the token only works for the app.
 
 ## Providers
 
@@ -44,7 +55,7 @@ Scan the code with the phone's camera. If the camera only shows text, copy it an
 
 - The first four appear by themselves when their command is installed for the user that runs the server. The server only runs the command. It never opens the tools' sign-in files.
 - None of these requests uses a model, so checking your usage doesn't use any of it. A tool that is too old to have the command is not asked, because it could take the word as a prompt.
-- Nothing is read until the app asks, and then at most every 5 minutes.
+- Nothing is read until the app or the homepage asks, and then at most every 5 minutes.
 
 ## Settings
 
@@ -56,6 +67,7 @@ Scan the code with the phone's camera. If the camera only shows text, copy it an
   "port": 8377,
   "url": "https://my-computer.my-tailnet.ts.net",
   "token": "…",
+  "password": "…",
   "cacheMinutes": 5,
   "providers": {
     "claude": { "command": "/opt/tools/claude" },
@@ -71,12 +83,13 @@ Scan the code with the phone's camera. If the camera only shows text, copy it an
 }
 ```
 
-- `url`: the address the phone uses, when it isn't `http://host:port`.
+- `url`: the address the phone and your browser use, when it isn't `http://host:port`.
+- `password`: opens the [homepage](#homepage). 12 to 200 characters.
 - `command`: where a command is, when it isn't on the `PATH`, in `~/.local/bin`, `/usr/local/bin` or `/opt/homebrew/bin`.
 - `false` turns a provider off.
 - `monthlyAllowance`: your Copilot plan's AI credits. GitHub doesn't report them, and without them you see credits instead of a percentage.
 
-Environment variables win over the file: `AIGLANCES_HOST`, `AIGLANCES_PORT`, `AIGLANCES_URL`, `AIGLANCES_TOKEN`, and a key for each provider, like `AIGLANCES_KEY_OPENCODE_GO`. `AIGLANCES_CONFIG_DIR` moves the folder.
+Environment variables win over the file: `AIGLANCES_HOST`, `AIGLANCES_PORT`, `AIGLANCES_URL`, `AIGLANCES_TOKEN`, `AIGLANCES_PASSWORD`, and a key for each provider, like `AIGLANCES_KEY_OPENCODE_GO`. `AIGLANCES_CONFIG_DIR` moves the folder.
 
 ## Keep it running
 
@@ -92,16 +105,50 @@ loginctl enable-linger   # keeps it running when you are signed out
 
 It has to run as the user who is signed in to Claude Code, Codex and the others.
 
+## Reverse proxy
+
+To reach the server at your own domain, a reverse proxy takes care of HTTPS and passes requests on over your home network. Set `host` to this computer's address there and `url` to the public address:
+
+```json
+{
+  "host": "192.168.1.20",
+  "url": "https://usage.example.com"
+}
+```
+
+With [Caddy](https://caddyserver.com), on this computer or another one:
+
+```
+usage.example.com {
+    reverse_proxy 192.168.1.20:8377
+}
+```
+
+- The server believes `X-Forwarded-For` and `X-Forwarded-Proto` only from a private address. Caddy and `tailscale serve` set both by themselves. Another proxy has to add the client's address at the end of `X-Forwarded-For`, or replace it, and pass on the `Host` header or set `X-Forwarded-Proto`.
+- With Cloudflare in front of Caddy, all visitors seem to come from a few Cloudflare addresses. Pass on the real one, so that a stranger can only use up their own tries, and let only Cloudflare reach Caddy, because anyone else could make up this header:
+
+  ```
+  usage.example.com {
+      reverse_proxy 192.168.1.20:8377 {
+          header_up X-Forwarded-For {header.CF-Connecting-IP}
+      }
+  }
+  ```
+
+- Let only the proxy reach the server's port, with a firewall. The way from the proxy to the server is [plain HTTP](#plain-http).
+- The login page doesn't say which providers you use, and asks search engines not to list it. The app's address, `/v1/usage`, still needs the token. `/health` is open to anyone and only says that the server runs.
+
 ## Security
 
-- Every request needs the token. To replace it, change `token` in the config file and connect the app again.
-- The config file is readable only by you. Keys and the token are never logged, and a provider's key is sent only to that provider.
-- The server can't change anything: it answers two `GET` addresses and reads no input besides the token.
-- Don't open its port to the internet.
+- The app needs the token and the homepage needs the password. To replace the token, change `token` in the config file and connect the app again.
+- The config file is readable only by you. Keys, the token and the password are never logged, and a provider's key is sent only to that provider.
+- The server can't change anything: it only answers with usage, and signs browsers in and out.
+- The homepage has no scripts, and tells browsers not to run any, not to show it inside other pages and not to keep a copy.
+- Don't open its port to the internet. Put a proxy with HTTPS in front.
 
 ### Plain HTTP
 
-Plain HTTP isn't encrypted. Anyone who can watch the network can read the token and your usage figures. The token opens nothing else, so this is usually fine on a home network or VPN that you trust.
+Plain HTTP isn't encrypted. Anyone who can watch the network can read the token, the password and your usage figures. They open nothing else, so this is usually fine on a home network or VPN that you trust.
 
 One case is easy to miss: on another Wi-Fi network, the phone still asks for the same address, like `192.168.1.20`. A device that has that address there receives the token. HTTPS avoids that, and so does a VPN address.
 
