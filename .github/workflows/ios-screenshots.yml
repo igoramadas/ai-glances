@@ -19,7 +19,7 @@ permissions:
 jobs:
   screenshots:
     name: ${{ matrix.name }}
-    # This image has the same simulators as macos-26, which often had no free runner for these long jobs.
+    # This image has Xcode 26 and its simulators too. The macos-26 one often had no free runner.
     runs-on: macos-15
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -62,9 +62,20 @@ jobs:
         env:
           TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screenshots
         run: |
-          xcodebuild test -project AIGlances.xcodeproj -scheme AIGlancesScreenshots -derivedDataPath build \
-            -destination "platform=iOS Simulator,id=$DEVICE_ID" -resultBundlePath "$RUNNER_TEMP/screenshots.xcresult" \
-            -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=-
+          options=(-project AIGlances.xcodeproj -scheme AIGlancesScreenshots -derivedDataPath build
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=-)
+          tests=AIGlancesUITests/ScreenshotTests
+          result=0
+          xcodebuild build-for-testing -quiet "${options[@]}"
+          xcodebuild test-without-building "${options[@]}" -resultBundlePath "$RUNNER_TEMP/results/light.xcresult" || result=1
+          xcrun simctl ui "$DEVICE_ID" appearance dark
+          TEST_RUNNER_LOOK=dark xcodebuild test-without-building "${options[@]}" -resultBundlePath "$RUNNER_TEMP/results/dark.xcresult" \
+            -only-testing:$tests/testApp -only-testing:$tests/testWidgets || result=1
+          xcrun simctl ui "$DEVICE_ID" appearance light
+          xcrun simctl ui "$DEVICE_ID" content_size accessibility-large
+          TEST_RUNNER_LOOK=large-text xcodebuild test-without-building "${options[@]}" -resultBundlePath "$RUNNER_TEMP/results/large.xcresult" \
+            -only-testing:$tests/testWidgets || result=1
+          exit $result
 
       - name: Upload screenshots
         if: always()
@@ -80,5 +91,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ios-ui-test-results-${{ matrix.name }}
-          path: ${{ runner.temp }}/screenshots.xcresult
+          path: ${{ runner.temp }}/results
           if-no-files-found: ignore
