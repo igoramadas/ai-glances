@@ -19,7 +19,10 @@ permissions:
 jobs:
   screenshots:
     name: ${{ matrix.name }}
-    runs-on: macos-26
+    # This image has the same simulators as macos-26, which often had no free runner for these long jobs.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 40
     strategy:
       fail-fast: false
