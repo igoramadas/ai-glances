@@ -48,10 +48,12 @@ struct ServerView: View {
                 }
             }
         }
-        .onAppear {
+        // A new code can be scanned while this is open.
+        .onChange(of: link, initial: true) {
             address = link?.url ?? server?.url ?? ""
             token = link?.token ?? ""
             isEditing = server == nil || link != nil || server?.error == .signIn
+            problem = nil
         }
     }
 
