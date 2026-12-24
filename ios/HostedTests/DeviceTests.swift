@@ -23,7 +23,9 @@ struct DeviceTests {
 
     @Test(arguments: ["http://example.com", "http://8.8.8.8", "http://172.32.0.1", "http://[2001:db8::1]"])
     func iOSBlocksPlainHttpToPublicAddresses(_ address: String) async {
-        #expect(await failure(address) == .appTransportSecurityRequiresSecureConnection)
+        // iOS refuses at once, but a busy simulator can be slow to say so.
+        let code = await failure(address, timeout: 30)
+        #expect(code == .appTransportSecurityRequiresSecureConnection)
     }
 
     @Test(arguments: [
@@ -31,14 +33,15 @@ struct DeviceTests {
         "http://[fd00::1]", "http://nas:9", "http://nas.local:9", "http://nas.lan:9", "http://nas.home.arpa:9", "http://nas.internal:9",
     ])
     func iOSLetsPlainHttpThroughToPrivateAddresses(_ address: String) async {
-        #expect(await failure(address) != .appTransportSecurityRequiresSecureConnection)
+        let code = await failure(address, timeout: 5)
+        #expect(code != .appTransportSecurityRequiresSecureConnection)
     }
 
     /// Nothing has to answer: iOS decides about plain HTTP before it connects.
-    private func failure(_ address: String) async -> URLError.Code? {
+    private func failure(_ address: String, timeout: TimeInterval) async -> URLError.Code? {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 2
-        configuration.timeoutIntervalForResource = 2
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
         do {
             _ = try await URLSession(configuration: configuration).data(from: URL(string: address)!)
             return nil
