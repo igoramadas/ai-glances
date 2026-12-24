@@ -162,7 +162,7 @@ private struct BarView: View {
     }
 
     private func limits(_ count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 ProviderName(item: item, palette: palette)
                 Spacer(minLength: 0)
@@ -170,9 +170,10 @@ private struct BarView: View {
                 RefreshButton(content: [item], palette: palette)
             }
             ForEach(Array(item.meters.prefix(count).sorted { $0.window < $1.window }.enumerated()), id: \.offset) { _, meter in
-                MeterLine(config: config, item: item, meter: meter, palette: palette, formats: formats)
+                // Spreads the limits over the height that is left.
+                Spacer(minLength: 8)
+                MeterLine(config: config, item: item, meter: meter, barHeight: count == 2 ? 10 : 6, palette: palette, formats: formats)
             }
-            Spacer(minLength: 0)
         }
     }
 
@@ -245,6 +246,7 @@ private struct MeterLine: View {
     var item: ProviderContent
     var meter: Meter?
     var named = false
+    var barHeight: CGFloat = 6
     var palette: WidgetPalette
     var formats: Formats
 
@@ -269,7 +271,7 @@ private struct MeterLine: View {
             }
             .font(.footnote)
             .lineLimit(1)
-            if let percent = meter?.percent { UsageBar(percent: percent, palette: palette, height: 6) }
+            if let percent = meter?.percent { UsageBar(percent: percent, palette: palette, height: barHeight) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(formats.spoken(item, meter))

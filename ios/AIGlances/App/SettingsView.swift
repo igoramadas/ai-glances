@@ -29,6 +29,8 @@ struct SettingsView: View {
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { margin = $0 > 740 ? ($0 - 700) / 2 : nil }
             .refreshable { await model.refresh() }
             .navigationTitle("AI Glances")
+            // A large title stays at the left edge, far from a narrower list.
+            .navigationBarTitleDisplayMode(margin == nil ? .automatic : .inline)
             .toolbar {
                 if hasConnection {
                     ToolbarItem(placement: .primaryAction) {
