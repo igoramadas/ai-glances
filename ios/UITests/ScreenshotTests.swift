@@ -78,7 +78,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// iOS takes the colors and the background away in these. Runs after `testWidgets`, which places the widgets.
-    func testWidgetsWithoutColors() {
+    func testWidgetsWithoutColors() throws {
+        try XCTSkipIf(isPad, "The Customize panel of iPadOS keeps animating, so a test can't get past it")
         for look in ["Clear", "Tinted", "Default"] {
             openLastPage()
             springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
