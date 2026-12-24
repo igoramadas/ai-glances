@@ -1,0 +1,74 @@
+name: iOS screenshots
+
+# Driving the simulator is slow, so this only runs when its own test changes, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [master]
+    paths:
+      - "ios/UITests/**"
+      - ".github/workflows/ios-screenshots.yml"
+
+concurrency:
+  group: ios-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Simulator screenshots
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Generate the Xcode project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate
+
+      # One job for both devices, so that the app is built once.
+      - name: Take screenshots on an iPhone and an iPad
+        env:
+          TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screenshots
+        run: |
+          options=(-project AIGlances.xcodeproj -scheme AIGlancesScreenshots -derivedDataPath build
+            -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=-)
+          xcodebuild build-for-testing -quiet "${options[@]}" -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64
+          result=0
+          for device in "iPhone 17 Pro" "iPad Pro 11-inch (M5)"; do
+            # The newest iOS that the runner has for it.
+            id=$(xcrun simctl list devices available | grep -F "$device (" | tail -1 | grep -oE "[0-9A-F-]{36}")
+            xcrun simctl boot "$id"
+            xcrun simctl bootstatus "$id" -b >/dev/null
+            xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+            xcodebuild test-without-building "${options[@]}" -destination "platform=iOS Simulator,id=$id" \
+              -resultBundlePath "$RUNNER_TEMP/results/${device%% *}.xcresult" || result=1
+            xcrun simctl shutdown "$id"
+          done
+          exit $result
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: warn
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ui-test-results
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
