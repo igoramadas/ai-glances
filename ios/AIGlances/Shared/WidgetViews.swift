@@ -103,7 +103,7 @@ private struct SquareView: View {
                     .frame(minHeight: 40, idealHeight: 52, maxHeight: .infinity)
                     .frame(maxWidth: .infinity)
                 HStack(spacing: 6) {
-                    Text(formats.value(meter)).font(.title3.bold()).foregroundStyle(palette.text.color).invalidatableContent()
+                    Text(formats.value(meter)).font(.title3.bold()).foregroundStyle(palette.text.color).invalidatableContent().layoutPriority(1)
                     details(meter, reset: reset)
                     Spacer(minLength: 0)
                 }
@@ -130,11 +130,13 @@ private struct SquareView: View {
                 Text(status).foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
                     .lineLimit(2).minimumScaleFactor(0.8)
             } else if let meter {
-                Text(formats.label(meter)).foregroundStyle(palette.textSecondary.color)
+                Text(formats.label(meter)).foregroundStyle(palette.textSecondary.color).minimumScaleFactor(0.7)
                 if reset, let long = formats.reset(meter) {
                     ViewThatFits(in: .horizontal) {
                         Text(long)
-                        Text(formats.resetDay(meter) ?? long).minimumScaleFactor(0.65)
+                        Text(formats.resetDay(meter) ?? long)
+                        // No reset time at all says more than half of one.
+                        Text(verbatim: "")
                     }
                     .foregroundStyle(palette.textSecondary.color)
                 }
