@@ -134,7 +134,7 @@ private struct SquareView: View {
                 if reset, let long = formats.reset(meter) {
                     ViewThatFits(in: .horizontal) {
                         Text(long)
-                        Text(formats.resetDay(meter) ?? long)
+                        Text(formats.resetDay(meter) ?? long).minimumScaleFactor(0.65)
                     }
                     .foregroundStyle(palette.textSecondary.color)
                 }
