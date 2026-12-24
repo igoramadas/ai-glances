@@ -82,9 +82,9 @@ struct ProviderView: View {
     private var allowanceForm: some View {
         Section {
             TextField("Optional", text: $allowance)
-                .keyboardType(.numberPad)
+                .keyboardType(.asciiCapableNumberPad)
                 .accessibilityLabel("Monthly allowance")
-                .onChange(of: allowance) { allowance = String(allowance.filter(\.isWholeNumber).prefix(9)) }
+                .onChange(of: allowance) { allowance = String(allowance.filter { $0.isASCII && $0.isNumber }.prefix(9)) }
             ViewThatFits(in: .horizontal) {
                 HStack { plans }
                 VStack(alignment: .leading) { plans }
