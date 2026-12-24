@@ -1,0 +1,139 @@
+name: AIGlances
+options:
+  minimumXcodeGenVersion: 2.42.0
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    # Local builds only: a release takes both from its last commit, like the Android app does.
+    # Set DEVELOPMENT_TEAM yourself to run on a device.
+    MARKETING_VERSION: "1.26.524"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  AIGlances:
+    type: application
+    platform: iOS
+    sources: [AIGlances]
+    dependencies:
+      - target: AIGlancesWidgets
+    entitlements:
+      path: Generated/AIGlances.entitlements
+      properties:
+        # Also the Keychain group, see AppGroup.swift.
+        com.apple.security.application-groups: [group.net.ramadas.aiglances]
+    info:
+      path: Generated/AIGlances.plist
+      properties:
+        CFBundleDisplayName: AI Glances
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: net.ramadas.aiglances
+            CFBundleURLSchemes: [aiglances]
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: AI Glances reads your usage from the companion server on your own network.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Plain HTTP only to private addresses, for the companion server. iOS lets unqualified names and .local through by
+        # itself. NSAllowsLocalNetworking isn't used, because it opens every IP address, also public ones.
+        NSAppTransportSecurity: &transport
+          NSExceptionDomains:
+            10.0.0.0/8: &private { NSExceptionAllowsInsecureHTTPLoads: true }
+            172.16.0.0/12: *private
+            192.168.0.0/16: *private
+            100.64.0.0/10: *private
+            169.254.0.0/16: *private
+            127.0.0.0/8: *private
+            "::1/128": *private
+            "fc00::/7": *private
+            "fe80::/10": *private
+            lan: &names { NSExceptionAllowsInsecureHTTPLoads: true, NSIncludesSubdomains: true }
+            home.arpa: *names
+            internal: *names
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.ramadas.aiglances
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  AIGlancesWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - AIGlances/Core
+      - AIGlances/Shared
+      - AIGlances/PrivacyInfo.xcprivacy
+    dependencies:
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+    entitlements:
+      path: Generated/AIGlancesWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.net.ramadas.aiglances]
+    info:
+      path: Generated/AIGlancesWidgets.plist
+      properties:
+        CFBundleDisplayName: AI Glances
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        NSAppTransportSecurity: *transport
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.ramadas.aiglances.widgets
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  AIGlancesTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, HostedTests]
+    dependencies:
+      - target: AIGlances
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.ramadas.aiglances.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/AIGlances.app/AIGlances"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  AIGlancesUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: AIGlances
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.ramadas.aiglances.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: AIGlances
+schemes:
+  AIGlances:
+    build:
+      targets:
+        AIGlances: all
+        AIGlancesTests: [test]
+    test:
+      targets: [AIGlancesTests]
+  # Opens the demo, places every widget and saves screenshots; see README.md.
+  AIGlancesScreenshots:
+    build:
+      targets:
+        AIGlances: all
+        AIGlancesUITests: [test]
+    test:
+      targets: [AIGlancesUITests]
