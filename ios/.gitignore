@@ -1,0 +1,6 @@
+/.build/
+/.swiftpm/
+/AIGlances.xcodeproj/
+/DerivedData/
+/build/
+Generated/
