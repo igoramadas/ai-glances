@@ -90,10 +90,12 @@ final class ScreenshotTests: XCTestCase {
         if !edit.exists { springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2) }
         find(edit).tap()
         find(springboard.buttons["Add Widget"]).tap()
-        let search = find(springboard.searchFields.firstMatch)
+        let search = find(springboard.searchFields["Search Widgets"])
         search.tap()
         search.typeText("AI Glances")
-        find(springboard.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS 'AI Glances'")).firstMatch).tap()
+        // Not the app's own icon, which is on the page behind.
+        let result = NSPredicate(format: "label BEGINSWITH 'AI Glances' AND elementType != %d", XCUIElement.ElementType.icon.rawValue)
+        find(springboard.collectionViews.descendants(matching: .any).matching(result).firstMatch).tap()
         let add = find(springboard.buttons.matching(NSPredicate(format: "label ENDSWITH 'Add Widget'")).firstMatch)
         for _ in 0..<page {
             springboard.swipeLeft()
