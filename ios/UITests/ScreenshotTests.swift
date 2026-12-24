@@ -1,7 +1,8 @@
 import XCTest
 
 /// Drives the demo (`-AIGlancesDemo`, debug builds only), places every widget on the Home Screen and saves screenshots.
-/// They are attached to the test result, and also written to the folder in `SCREENSHOTS` when that is set.
+/// They are attached to the test result, and also written to the folder in `SCREENSHOTS` when that is set. Dark mode and
+/// the text size are settings of the simulator, which a test can't change: set them first, and name them in `LOOK`.
 @MainActor
 final class ScreenshotTests: XCTestCase {
     private let app = XCUIApplication()
@@ -11,12 +12,11 @@ final class ScreenshotTests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
     }
 
     override func tearDown() async throws {
         // Says what was on the screen when an element wasn't found.
-        guard let run = testRun, !run.hasSucceeded else { return }
+        guard let run = testRun, run.failureCount > 0 else { return }
         for (name, element) in [("app", app), ("springboard", springboard)] where element.state != .notRunning {
             let tree = element.debugDescription
             let attachment = XCTAttachment(string: tree)
@@ -43,11 +43,6 @@ final class ScreenshotTests: XCTestCase {
         launch("-AIGlancesDemo")
         find(button("Claude"))
         save("app")
-        XCUIDevice.shared.appearance = .dark
-        sleep(4)
-        save("app-dark")
-        XCUIDevice.shared.appearance = .light
-        sleep(2)
         tap("Add List widget")
         find(app.buttons["Glass"]).tap()
         save("app-add-list")
@@ -63,8 +58,44 @@ final class ScreenshotTests: XCTestCase {
     func testWidgets() {
         launch("-AIGlancesDemo", "-AIGlancesDemoTheme", "material")
         find(button("Claude"))
+        if app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nothing on your Home Screen'")).firstMatch.exists {
+            openLastPage()
+            // The gallery shows Square, Bar, List medium and List large, in this order.
+            for page in [0, 1, 3] { addWidget(page) }
+            let done = springboard.buttons["Done"]
+            if done.waitForExistence(timeout: 5) { done.tap() }
+        }
+        captureWidgets("material")
+
+        launch("-AIGlancesDemo", "-AIGlancesDemoTheme", "glass")
+        find(button("Claude"))
+        save("app-placed-widgets")
+        captureWidgets("glass")
+
+        find(springboard.buttons["Refresh"].firstMatch).tap()
+        sleep(3)
+        XCTAssertNotEqual(app.state, .runningForeground, "The refresh button opened the app")
+    }
+
+    /// iOS takes the colors and the background away in these. Runs after `testWidgets`, which places the widgets.
+    func testWidgetsWithoutColors() {
+        for look in ["Clear", "Tinted", "Default"] {
+            openLastPage()
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+            find(springboard.buttons["Edit"]).tap()
+            find(springboard.buttons["Customize"]).tap()
+            find(springboard.descendants(matching: .any)[look].firstMatch).tap()
+            sleep(1)
+            XCUIDevice.shared.press(.home)
+            sleep(1)
+            if look != "Default" { captureWidgets(look.lowercased()) }
+        }
+    }
+
+    /// The last page of the Home Screen has the most room. After it comes the App Library.
+    private func openLastPage() {
         XCUIDevice.shared.press(.home)
-        // The last page has the most room. After it comes the App Library.
+        sleep(1)
         let library = springboard.searchFields["App Library"]
         for _ in 0..<5 where !library.isHittable {
             springboard.swipeLeft()
@@ -72,17 +103,6 @@ final class ScreenshotTests: XCTestCase {
         }
         springboard.swipeRight()
         sleep(1)
-        // The gallery shows Square, Bar, List medium and List large, in this order.
-        for page in [0, 1, 3] { addWidget(page) }
-        let done = springboard.buttons["Done"]
-        if done.waitForExistence(timeout: 5) { done.tap() }
-        captureWidgets("material")
-
-        launch("-AIGlancesDemo", "-AIGlancesDemoTheme", "glass")
-        find(button("Claude"))
-        save("app-placed-widgets")
-        XCUIDevice.shared.press(.home)
-        captureWidgets("glass")
     }
 
     private func addWidget(_ page: Int) {
@@ -105,19 +125,16 @@ final class ScreenshotTests: XCTestCase {
         sleep(2)
     }
 
-    /// The widgets can be on two pages, so this takes both.
+    /// The widgets don't all fit on one page of an iPhone, so this takes two.
     private func captureWidgets(_ name: String) {
-        sleep(6)
-        for dark in [false, true] {
-            XCUIDevice.shared.appearance = dark ? .dark : .light
-            sleep(3)
-            save("widgets-\(name)\(dark ? "-dark" : "")-1")
-            springboard.swipeRight()
-            sleep(2)
-            save("widgets-\(name)\(dark ? "-dark" : "")-2")
-            springboard.swipeLeft()
-        }
-        XCUIDevice.shared.appearance = .light
+        openLastPage()
+        // iOS takes a while to redraw all widgets.
+        sleep(10)
+        save("widgets-\(name)-1")
+        springboard.swipeRight()
+        save("widgets-\(name)-2")
+        springboard.swipeLeft()
+        sleep(1)
     }
 
     private func launch(_ arguments: String...) {
@@ -142,7 +159,8 @@ final class ScreenshotTests: XCTestCase {
         // Lets animations end.
         sleep(1)
         let screenshot = XCUIScreen.main.screenshot()
-        let file = "\(isPad ? "ipad" : "iphone")-\(name)"
+        let look = ProcessInfo.processInfo.environment["LOOK"].map { "-\($0)" } ?? ""
+        let file = "\(isPad ? "ipad" : "iphone")-\(name)\(look)"
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = file
         attachment.lifetime = .keepAlways

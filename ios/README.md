@@ -75,7 +75,7 @@ The next start without them leaves the demo and clears its figures.
 
 ### Screenshots
 
-The `AIGlancesScreenshots` scheme opens the demo, places every widget on the Home Screen and saves screenshots, in light and dark mode.
+The `AIGlancesScreenshots` scheme opens the demo, places every widget on the Home Screen and saves screenshots, in both themes and in the Clear and Tinted looks. Dark mode and large text are settings of the simulator: `xcrun simctl ui booted appearance dark`.
 
 ## Add a provider
 
