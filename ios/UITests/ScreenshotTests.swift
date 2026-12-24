@@ -18,10 +18,14 @@ final class ScreenshotTests: XCTestCase {
         // Says what was on the screen when an element wasn't found.
         guard let run = testRun, !run.hasSucceeded else { return }
         for (name, element) in [("app", app), ("springboard", springboard)] where element.state != .notRunning {
-            let tree = XCTAttachment(string: element.debugDescription)
-            tree.name = "\(name)-elements"
-            tree.lifetime = .keepAlways
-            add(tree)
+            let tree = element.debugDescription
+            let attachment = XCTAttachment(string: tree)
+            attachment.name = "\(name)-elements"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            if let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"], !folder.isEmpty {
+                try tree.write(toFile: "\(folder)/\(isPad ? "ipad" : "iphone")-\(name)-elements.txt", atomically: true, encoding: .utf8)
+            }
         }
         save("failure")
     }
@@ -40,8 +44,10 @@ final class ScreenshotTests: XCTestCase {
         find(button("Claude"))
         save("app")
         XCUIDevice.shared.appearance = .dark
+        sleep(4)
         save("app-dark")
         XCUIDevice.shared.appearance = .light
+        sleep(2)
         tap("Add List widget")
         find(app.buttons["Glass"]).tap()
         save("app-add-list")
@@ -58,8 +64,14 @@ final class ScreenshotTests: XCTestCase {
         launch("-AIGlancesDemo", "-AIGlancesDemoTheme", "material")
         find(button("Claude"))
         XCUIDevice.shared.press(.home)
-        // The last page has the most room.
-        for _ in 0..<2 { springboard.swipeLeft() }
+        // The last page has the most room. After it comes the App Library.
+        let library = springboard.searchFields["App Library"]
+        for _ in 0..<5 where !library.isHittable {
+            springboard.swipeLeft()
+            sleep(1)
+        }
+        springboard.swipeRight()
+        sleep(1)
         // The gallery shows Square, Bar, List medium and List large, in this order.
         for page in [0, 1, 3] { addWidget(page) }
         let done = springboard.buttons["Done"]

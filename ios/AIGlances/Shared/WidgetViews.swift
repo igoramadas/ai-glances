@@ -219,7 +219,7 @@ private struct ListView: View {
     }
 
     private func rows(_ count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(content.prefix(count), id: \.provider) {
                 MeterLine(config: config, item: $0, meter: $0.main, named: true, palette: palette, formats: formats)
             }

@@ -26,7 +26,7 @@ struct Row<Icon: View>: View {
                         Text(detail).font(.subheadline).foregroundStyle(isProblem ? AnyShapeStyle(Color.problem) : AnyShapeStyle(.secondary))
                     }
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
             .contentShape(.rect)
