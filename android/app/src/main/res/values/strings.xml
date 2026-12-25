@@ -135,6 +135,7 @@
     <string name="notes_zai">Uses the same address as Z.ai\'s own usage plugin. It isn\'t in their API docs, so it may change or stop working. Z.ai limits the coding plan to supported tools; AI Glances only reads the quota and uses none of it.</string>
     <string name="notes_devin">Uses the same address as Devin\'s own command line and desktop apps. It isn\'t in their docs, so it may change or stop working. Their terms forbid scraping without naming this case. Devin\'s official API reports usage only for Enterprise plans.</string>
     <string name="notes_capy">Uses Capy\'s usage API. The figures are for your whole organization: credits from your plan and purchases, machine time and reviews.</string>
+    <string name="notes_grok">The server runs \"grok usage\" on your computer, with the command line tool that Cursor and Grok share. One weekly limit covers both, and pay as you go has its own monthly limit. This app can\'t ask by itself: no API key can read the plan\'s limits.</string>
     <string name="steps_copilot">Create a token on GitHub. The link fills in the only permission it needs, \"Plan: read\". Then paste it here.</string>
     <string name="steps_opencode">In the OpenCode Console, create a personal API key in the workspace that has Go. Then paste it here.</string>
     <string name="steps_commandcode">Create an API key in Command Code\'s settings. Then paste it here.</string>

@@ -80,6 +80,10 @@ object Providers {
             "https://capy.ai/settings/api", R.string.notes_capy, R.string.steps_capy,
             host = "api.capy.ai",
         ),
+        ProviderInfo(
+            ProviderId.GROK, "Cursor / Grok", "CG", Route.SERVER_ONLY, null,
+            "https://grok.com/dashboard", R.string.notes_grok,
+        ),
     )
 
     operator fun get(id: ProviderId): ProviderInfo = all.first { it.id == id }
