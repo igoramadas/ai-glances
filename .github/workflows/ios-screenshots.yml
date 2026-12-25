@@ -1,0 +1,95 @@
+name: iOS screenshots
+
+# Driving the simulator is slow, so this only runs when its own test changes, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [master]
+    paths:
+      - "ios/UITests/**"
+      - ".github/workflows/ios-screenshots.yml"
+
+concurrency:
+  group: ios-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: ${{ matrix.name }}
+    # This image has Xcode 26 and its simulators too. The macos-26 one often had no free runner.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iphone
+            device: iPhone 17 Pro
+          - name: ipad
+            device: iPad Pro 11-inch (M5)
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Generate the Xcode project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate
+
+      - name: Start the simulator
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          # The newest iOS that the runner has for it.
+          id=$(xcrun simctl list devices available | grep -F "$DEVICE (" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "DEVICE_ID=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+
+      - name: Take screenshots
+        env:
+          TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screenshots
+        run: |
+          options=(-project AIGlances.xcodeproj -scheme AIGlancesScreenshots -derivedDataPath build
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=-)
+          tests=AIGlancesUITests/ScreenshotTests
+          result=0
+          xcodebuild build-for-testing -quiet "${options[@]}"
+          xcodebuild test-without-building "${options[@]}" -resultBundlePath "$RUNNER_TEMP/results/light.xcresult" || result=1
+          xcrun simctl ui "$DEVICE_ID" appearance dark
+          TEST_RUNNER_LOOK=dark xcodebuild test-without-building "${options[@]}" -resultBundlePath "$RUNNER_TEMP/results/dark.xcresult" \
+            -only-testing:$tests/testApp -only-testing:$tests/testWidgets || result=1
+          xcrun simctl ui "$DEVICE_ID" appearance light
+          xcrun simctl ui "$DEVICE_ID" content_size accessibility-large
+          TEST_RUNNER_LOOK=large-text xcodebuild test-without-building "${options[@]}" -resultBundlePath "$RUNNER_TEMP/results/large.xcresult" \
+            -only-testing:$tests/testWidgets || result=1
+          exit $result
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots-${{ matrix.name }}
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: warn
+
+      # Attachments say what was on the screen when a test failed.
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ui-test-results-${{ matrix.name }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore

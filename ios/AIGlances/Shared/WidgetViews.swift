@@ -1,0 +1,404 @@
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+extension RGB {
+    var color: Color { Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha) }
+}
+
+/// One widget without its background. The app's previews draw the same views as the Home Screen.
+struct WidgetContentView: View {
+    var config: WidgetConfig
+    var content: [ProviderContent]
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        if let first = content.first {
+            switch config.kind {
+            case .square: SquareView(config: config, item: first, palette: palette, formats: formats)
+            case .bar: BarView(config: config, item: first, palette: palette, formats: formats)
+            case .list: ListView(config: config, content: content, palette: palette, formats: formats)
+            }
+        } else {
+            VStack(spacing: 6) {
+                Image(systemName: "plus.circle").font(.title2).foregroundStyle(palette.accent.color)
+                Text("Open AI Glances to connect a provider").font(.footnote).multilineTextAlignment(.center)
+                    .foregroundStyle(palette.text.color).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Material is a flat color. Glass adds soft light from above and a bright rim. In the Clear and Tinted looks iOS replaces
+/// this with real Liquid Glass.
+struct WidgetBackgroundView: View {
+    var config: WidgetConfig
+    var palette: WidgetPalette
+
+    var body: some View {
+        ZStack {
+            palette.fill.color
+            if config.theme == .glass {
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(palette.sheen), location: 0),
+                        .init(color: .white.opacity(palette.sheen / 5), location: 0.35), .init(color: .clear, location: 0.7),
+                        .init(color: .white.opacity(palette.sheen / 3), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                ContainerRelativeShape().strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.8), location: 0), .init(color: .white.opacity(0.2), location: 0.4),
+                            .init(color: .white.opacity(0.1), location: 0.65), .init(color: .white.opacity(0.5), location: 1),
+                        ],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.25
+                )
+            }
+        }
+    }
+}
+
+private struct SquareView: View {
+    var config: WidgetConfig
+    var item: ProviderContent
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        // The first one that fits: large text sizes leave out the reset time, then the header.
+        ViewThatFits(in: .vertical) {
+            layout(header: true, reset: config.showReset)
+            layout(header: true, reset: false)
+            layout(header: false, reset: false)
+        }
+    }
+
+    private func layout(header: Bool, reset: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if header {
+                HStack(spacing: 6) {
+                    ProviderName(item: item, palette: palette)
+                    Spacer(minLength: 0)
+                    RefreshButton(content: [item], palette: palette)
+                }
+            }
+            figure(reset: reset)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(formats.spoken(item, item.main))
+        }
+    }
+
+    // Only a percentage can be drawn as a pie; a balance is always a number.
+    @ViewBuilder private func figure(reset: Bool) -> some View {
+        if let meter = item.main, let percent = meter.percent, config.style == .pie {
+            VStack(spacing: 4) {
+                Pie(percent: percent, palette: palette)
+                    .frame(minHeight: 40, idealHeight: 52, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity)
+                HStack(spacing: 6) {
+                    Text(formats.value(meter)).font(.title3.bold()).foregroundStyle(palette.text.color).invalidatableContent().layoutPriority(1)
+                    details(meter, reset: reset)
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 0)
+                Text(item.main.map(formats.value) ?? "–")
+                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                    .foregroundStyle((item.main?.percent.map(palette.level) ?? palette.text).color)
+                    .minimumScaleFactor(0.5)
+                    .invalidatableContent()
+                details(item.main, reset: reset)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func details(_ meter: Meter?, reset: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let status = formats.status(item) {
+                Text(status).foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+                    .lineLimit(2).minimumScaleFactor(0.8)
+            } else if let meter {
+                Text(formats.label(meter)).foregroundStyle(palette.textSecondary.color).minimumScaleFactor(0.7)
+                if reset, let long = formats.reset(meter) {
+                    ViewThatFits(in: .horizontal) {
+                        Text(long)
+                        Text(formats.resetDay(meter) ?? long)
+                        // No reset time at all says more than half of one.
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .foregroundStyle(palette.textSecondary.color)
+                }
+            }
+        }
+        .font(.caption2)
+    }
+}
+
+private struct BarView: View {
+    var config: WidgetConfig
+    var item: ProviderContent
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        if config.allLimits && item.meters.count > 1 {
+            ViewThatFits(in: .vertical) {
+                ForEach(Array((2...min(item.meters.count, 6)).reversed()), id: \.self) { limits($0) }
+                single
+            }
+        } else {
+            single
+        }
+    }
+
+    private func limits(_ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                ProviderName(item: item, palette: palette)
+                Spacer(minLength: 0)
+                StatusLine(item: item, palette: palette, formats: formats)
+                RefreshButton(content: [item], palette: palette)
+            }
+            ForEach(Array(item.meters.prefix(count).sorted { $0.window < $1.window }.enumerated()), id: \.offset) { _, meter in
+                // Spreads the limits over the height that is left.
+                Spacer(minLength: 8)
+                MeterLine(config: config, item: item, meter: meter, barHeight: count == 2 ? 10 : 6, palette: palette, formats: formats)
+            }
+        }
+    }
+
+    private var single: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ProviderName(item: item, palette: palette)
+                Spacer(minLength: 0)
+                RefreshButton(content: [item], palette: palette)
+            }
+            Spacer(minLength: 0)
+            Group {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(item.main.map(formats.value) ?? "–").font(.title.bold()).foregroundStyle(palette.text.color)
+                        .minimumScaleFactor(0.6).invalidatableContent()
+                    Spacer(minLength: 8)
+                    if let status = formats.status(item) {
+                        Text(status).foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+                    } else if let main = item.main {
+                        Text(([formats.label(main)] + (config.showReset ? [formats.reset(main)].compactMap { $0 } : [])).joined(separator: " · "))
+                            .foregroundStyle(palette.textSecondary.color)
+                    }
+                }
+                .font(.footnote)
+                .lineLimit(1)
+                if let percent = item.main?.percent { UsageBar(percent: percent, palette: palette, height: 12) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(formats.spoken(item, item.main))
+        }
+    }
+}
+
+private struct ListView: View {
+    var config: WidgetConfig
+    var content: [ProviderContent]
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach(Array((1...content.count).reversed()), id: \.self) { rows($0) }
+        }
+    }
+
+    private func rows(_ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(content.prefix(count), id: \.provider) {
+                MeterLine(config: config, item: $0, meter: $0.main, named: true, palette: palette, formats: formats)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Text(footer(hidden: content.count - count)).font(.caption2).lineLimit(1).foregroundStyle(palette.textSecondary.color)
+                Spacer(minLength: 0)
+                RefreshButton(content: content, palette: palette)
+            }
+        }
+    }
+
+    private func footer(hidden: Int) -> String {
+        // The oldest reading, so that the time holds for every row.
+        let updated = content.filter { $0.status == .ok }.compactMap(\.fetchedAt).min().map(formats.updated)
+        return [updated, hidden > 0 ? "\(hidden) more" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// One limit: its name (or the provider's), when it resets, how much is used, and a bar.
+private struct MeterLine: View {
+    var config: WidgetConfig
+    var item: ProviderContent
+    var meter: Meter?
+    var named = false
+    var barHeight: CGFloat = 6
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                if named {
+                    ProviderName(item: item, palette: palette).layoutPriority(1)
+                } else {
+                    Text(meter.map(formats.label) ?? "").fontWeight(.medium).foregroundStyle(palette.text.color).layoutPriority(1)
+                }
+                // The longest text that fits, so that nothing ends in dots halfway through a time.
+                ViewThatFits(in: .horizontal) {
+                    ForEach(details, id: \.self) { Text($0) }
+                    Text(verbatim: "")
+                }
+                .font(.caption2)
+                .foregroundStyle((named && item.needsAttention ? palette.high : palette.textSecondary).color)
+                Spacer(minLength: 0)
+                Text(meter.map(formats.value) ?? "").fontWeight(.semibold).foregroundStyle(palette.text.color).layoutPriority(2)
+                    .invalidatableContent()
+            }
+            .font(.footnote)
+            .lineLimit(1)
+            if let percent = meter?.percent { UsageBar(percent: percent, palette: palette, height: barHeight) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(formats.spoken(item, meter))
+    }
+
+    private var details: [String] {
+        if named, let status = formats.status(item) { return [status] }
+        guard let meter else { return [] }
+        let label = named ? formats.label(meter) : nil
+        let resets = config.showReset ? [formats.reset(meter), formats.resetDay(meter)] : []
+        let texts = (resets + [nil]).map { [label, $0].compactMap { $0 }.joined(separator: " · ") }
+        return texts.reduce(into: []) { if !$1.isEmpty && !$0.contains($1) { $0.append($1) } }
+    }
+}
+
+private struct StatusLine: View {
+    var item: ProviderContent
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        Text(formats.status(item) ?? item.fetchedAt.map(formats.updated) ?? "")
+            .font(.caption2)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+    }
+}
+
+private struct ProviderName: View {
+    var item: ProviderContent
+    var palette: WidgetPalette
+
+    var body: some View {
+        let info = ProviderInfo[item.provider]
+        // A name in full says more than a monogram next to half a name.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                Text(info.monogram)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(palette.onTrack.color)
+                    .frame(width: 22, height: 22)
+                    .background(palette.track.color, in: .circle)
+                    .accessibilityHidden(true)
+                name(info)
+            }
+            name(info)
+            name(info).minimumScaleFactor(0.7)
+        }
+    }
+
+    private func name(_ info: ProviderInfo) -> some View {
+        Text(info.name).font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(palette.text.color)
+    }
+}
+
+private struct RefreshButton: View {
+    var content: [ProviderContent]
+    var palette: WidgetPalette
+
+    var body: some View {
+        Button(intent: RefreshIntent(content.map(\.provider))) {
+            Image(systemName: "arrow.clockwise")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.textSecondary.color)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // Large enough to hit, without taking that room from the figures.
+        .padding(.vertical, -13)
+        .padding(.leading, -13)
+        .padding(.trailing, -14)
+        .accessibilityLabel("Refresh")
+    }
+}
+
+struct UsageBar: View {
+    var percent: Double
+    var palette: WidgetPalette
+    var height: CGFloat
+
+    var body: some View {
+        Capsule()
+            .fill(palette.track.color)
+            .overlay(alignment: .leading) {
+                GeometryReader { space in
+                    Capsule()
+                        .fill(palette.level(percent).color)
+                        // Never narrower than its round ends, unless nothing was used.
+                        .frame(width: percent <= 0 ? 0 : max(height, space.size.width * min(percent / 100, 1)))
+                }
+                .widgetAccentable()
+            }
+            .frame(height: height)
+    }
+}
+
+private struct Pie: View {
+    var percent: Double
+    var palette: WidgetPalette
+
+    var body: some View {
+        ZStack {
+            Circle().fill(palette.track.color)
+            Slice(share: min(max(percent / 100, 0), 1)).fill(palette.level(percent).color).widgetAccentable()
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    /// A part of a circle, from 12 o'clock.
+    private struct Slice: Shape {
+        var share: Double
+
+        func path(in rect: CGRect) -> Path {
+            if share >= 1 { return Path(ellipseIn: rect) }
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            var path = Path()
+            path.move(to: center)
+            path.addArc(
+                center: center, radius: min(rect.width, rect.height) / 2, startAngle: .degrees(-90),
+                endAngle: .degrees(-90 + share * 360), clockwise: false
+            )
+            path.closeSubpath()
+            return path
+        }
+    }
+}
