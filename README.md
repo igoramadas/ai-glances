@@ -44,7 +44,7 @@ The app says the same on each provider's screen. Unofficial addresses can change
 
 ## Your keys
 
-Keys and the server's token are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider or to your server. Nothing goes to us: the companion server is yours.
+Keys and the server's token are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider or to your server. Nothing goes to us: the companion server is yours. See the [privacy policy](PRIVACY.md).
 
 The app talks to providers over HTTPS only. For your own server it also accepts plain HTTP, but only at a private address: this device, a home network, or a VPN. Android can't limit plain HTTP to an address that you type in, so it is allowed in the app's network settings and the app itself checks the address before every request. [What plain HTTP means for you](companion/README.md#plain-http).
 
