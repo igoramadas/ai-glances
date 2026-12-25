@@ -11,7 +11,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     # Local builds only: a release takes both from its last commit, like the Android app does.
     # Set DEVELOPMENT_TEAM yourself to run on a device.
-    MARKETING_VERSION: "1.26.524"
+    MARKETING_VERSION: "1.26.525"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   AIGlances:
