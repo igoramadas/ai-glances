@@ -37,6 +37,7 @@ object CompanionServer {
         "zai" to ProviderId.ZAI,
         "devin" to ProviderId.DEVIN,
         "capy" to ProviderId.CAPY,
+        "grok" to ProviderId.GROK,
     )
     private val WINDOWS = mapOf(
         "5h" to UsageWindow.FIVE_HOUR,

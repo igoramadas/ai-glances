@@ -104,6 +104,11 @@ struct ProviderInfo: Identifiable, Sendable {
             steps: "In Capy's API settings, create a key for a service user with the “read_only” role and access to all projects. A key for one project can't read the balance. Then paste it here.",
             host: "api.capy.ai"
         ),
+        ProviderInfo(
+            id: .grok, name: "Cursor / Grok", monogram: "CG", route: .serverOnly, adapter: nil,
+            link: "https://grok.com/dashboard",
+            notes: "The server runs “grok usage” on your computer, with the command line tool that Cursor and Grok share. One weekly limit covers both, and pay as you go has its own monthly limit. This app can't ask by itself: no API key can read the plan's limits."
+        ),
     ]
 }
 

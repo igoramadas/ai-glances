@@ -2,7 +2,7 @@ import Foundation
 
 /// The AI services the app knows. The names are saved in the state file and in placed widgets, so never rename one.
 enum ProviderId: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
-    case claude, chatgpt, antigravity, meta, copilot, openCodeGo, commandCode, deepSeek, zai, devin, capy
+    case claude, chatgpt, antigravity, meta, copilot, openCodeGo, commandCode, deepSeek, zai, devin, capy, grok
 }
 
 /// From short to long, which is also the order in which limits are listed.

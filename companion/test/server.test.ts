@@ -84,7 +84,7 @@ test("a slow provider doesn't hold up the answer", async () => {
 
 test("only what is set up is read", async () => {
   const config = parseConfig({ token: TOKEN, providers: {
-    claude: false, chatgpt: { command: "/no/such/codex" }, antigravity: false, meta: false, deepseek: { key: "secret" }, zai: { key: " " },
+    claude: false, chatgpt: { command: "/no/such/codex" }, antigravity: false, meta: false, grok: false, deepseek: { key: "secret" }, zai: { key: " " },
   } })
   const { run, calls } = fakeRun({})
   const { fetch, urls } = fakeFetch({ balance: { balance_infos: [{ currency: "USD", total_balance: "1" }] } })
@@ -123,7 +123,7 @@ test("usage needs the token, health doesn't", async (t) => {
   const body = await response.json() as { version: number; providers: object[] }
   assert.equal(body.version, 1)
   assert.deepEqual(Object.keys(body.providers[0]!), ["id", "name", "readAt", "limits", "error"])
-  assert.equal(body.providers.length, 11)
+  assert.equal(body.providers.length, 12)
 
   assert.deepEqual(await (await get("/health")).json(), { status: "ok" })
   assert.equal((await get("/v1/usage", `Bearer ${TOKEN}`, "POST")).status, 405)

@@ -124,6 +124,16 @@ class CompanionServerTest {
     }
 
     @Test
+    fun `grok has the plan's limit, and apart from it what is paid for on top`() {
+        val paid = """{"window":"monthly","usedPercent":24,"amount":{"value":12,"unit":"USD","kind":"used"},"resetsAt":null,"scope":"Pay as you go","toolsOnly":false}"""
+        val meters = read(answer(provider("grok", limit("weekly", 57.0) + "," + paid)))[ProviderId.GROK]?.report?.meters
+        assertEquals(
+            listOf(Meter(UsageWindow.WEEKLY, 57.0), Meter(UsageWindow.MONTHLY, 24.0, Amount(12.0, "USD", isUsed = true), scope = "Pay as you go")),
+            meters,
+        )
+    }
+
+    @Test
     fun `an answer from something else is an error`() {
         assertEquals(UsageError.UNREADABLE, failure(answer(version = 2)))
         assertEquals(UsageError.UNREADABLE, failure("<html>"))

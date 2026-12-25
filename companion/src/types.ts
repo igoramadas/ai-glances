@@ -2,7 +2,7 @@
 export const API_VERSION = 1
 
 export const PROVIDER_IDS = [
-  "claude", "chatgpt", "antigravity", "meta", "copilot", "opencode-go", "command-code", "deepseek", "zai", "devin", "capy",
+  "claude", "chatgpt", "antigravity", "meta", "copilot", "opencode-go", "command-code", "deepseek", "zai", "devin", "capy", "grok",
 ] as const
 export type ProviderId = (typeof PROVIDER_IDS)[number]
 

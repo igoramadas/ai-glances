@@ -9,6 +9,7 @@ import { readCommandCode } from "./command-code.ts"
 import { readCopilot } from "./copilot.ts"
 import { readDeepSeek } from "./deepseek.ts"
 import { readDevin } from "./devin.ts"
+import { readGrok } from "./grok.ts"
 import { readMeta } from "./meta.ts"
 import { readOpenCodeGo } from "./opencode-go.ts"
 import { readZai } from "./zai.ts"
@@ -36,4 +37,5 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
   zai: { name: "Z.ai", command: null, read: readZai },
   devin: { name: "Devin", command: null, read: readDevin },
   capy: { name: "Capy", command: null, read: readCapy },
+  grok: { name: "Cursor / Grok", command: "grok", read: readGrok },
 }

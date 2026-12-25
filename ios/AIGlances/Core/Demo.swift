@@ -49,6 +49,10 @@ struct DemoHttp: Http {
                 "capy", limit("monthly", 36, 250, "Credits"), limit("monthly", 58, 250, "Machine time"),
                 limit("monthly", 12, 250, "Reviews"), balance(64)
             ),
+            provider(
+                "grok", limit("weekly", 57, 101),
+                #"{"window":"monthly","usedPercent":24,"amount":{"value":12,"unit":"USD","kind":"used"},"resetsAt":null,"scope":"Pay as you go"}"#
+            ),
         ]
         return #"{"version":1,"generatedAt":"\#(now.ISO8601Format())","providers":[\#(providers.joined(separator: ","))]}"#
     }

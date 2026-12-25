@@ -363,9 +363,12 @@ struct RepositoryTests {
         let demo = UsageRepository(store: store, credentials: DemoCredentials(), http: DemoHttp())
         #expect(try await demo.connectServer(DemoHttp.server, token: DemoHttp.key) == nil)
         #expect(try await demo.connect(.copilot, key: DemoHttp.key, monthlyAllowance: DemoHttp.allowance) == nil)
-        #expect(try state.connected == [.claude, .chatgpt, .antigravity, .copilot, .openCodeGo, .deepSeek, .zai, .devin, .capy])
+        #expect(try state.connected == [.claude, .chatgpt, .antigravity, .copilot, .openCodeGo, .deepSeek, .zai, .devin, .capy, .grok])
         #expect(try percent(.copilot) == 96)
         #expect(try state.usage[.zai]?.error == .onServer)
+        #expect(try state.usage[.grok]?.report?.meters.last == Meter(
+            window: .monthly, percent: 24, amount: Amount(value: 12, currency: "USD", isUsed: true), scope: "Pay as you go"
+        ))
         #expect(try Set(state.server!.missing.keys) == [.meta, .commandCode])
     }
 }
