@@ -12,7 +12,7 @@ Each widget has its own theme (Material or Glass), background color, transparenc
 
 ## Connect your providers
 
-The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all eleven providers, and the app gets everything with one request.
+The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all twelve providers, and the app gets everything with one request.
 
 ```bash
 cd companion
@@ -39,6 +39,7 @@ The server also shows the figures on a password-protected [homepage](companion/R
 | Z.ai | Yes | Yes, unofficial: the address its own usage plugin uses | 5-hour and weekly limits, and others when your plan has them |
 | Devin | Yes | Yes, unofficial: the address its own command line and desktop apps use. The [official API](https://docs.devin.ai/api-reference/v3/consumption/organizations-consumption-daily) is for Enterprise plans only. | Daily and weekly limits, and the balance of on-demand credits. Max has no daily limit, and Teams only has credits. |
 | Capy | Yes | Yes, [official API](https://docs.capy.ai/api-reference/usage/get-usage-balance) | Credits, machine time and reviews used this month, and the balance. Figures are for the whole organization. |
+| Cursor / Grok | Yes, through the command line tool they share | No: no API key can read the plan's limits. | The weekly limit that Cursor and Grok share on one X subscription, and what you spent of your monthly limit for pay as you go. |
 
 The app says the same on each provider's screen. Unofficial addresses can change or stop working at any time. The routes and terms were checked in December 2026.
 
