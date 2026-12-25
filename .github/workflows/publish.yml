@@ -1,0 +1,213 @@
+name: Publish to Google Play
+
+# Every push to master that changes the Android app goes to open testing (the "beta" track).
+# To publish to another track, start the workflow by hand on master.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "android/**"
+      - ".github/workflows/publish.yml"
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Google Play track
+        required: true
+        type: choice
+        default: beta
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+
+# One upload at a time, so two runs can't pick the same versionCode. GitHub keeps only the newest waiting run.
+# A run on another branch fails in the gate, so it gets its own group and can't replace a waiting one.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/master' && 'play-publish-master' || format('play-publish-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Require master
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Only master can be published."
+          exit 1
+
+      - name: Checkout
+        # Full history: versionCode counts commits, see android/app/build.gradle.kts.
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest
+
+  publish:
+    name: Upload to Google Play
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      TRACK: ${{ inputs.track || 'beta' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # In this job and not in the gate, because "Re-run failed jobs" would reuse the gate's old answer.
+      - name: Skip a push that is already published
+        id: guard
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          publish=true
+          if [ "$EVENT" = "push" ]; then
+            git fetch --quiet --tags origin +refs/heads/master:refs/remotes/origin/master
+            # Release tags on this commit and on the newer ones of master's main line.
+            tags=$(git log --first-parent --decorate-refs='refs/tags/android-v*' --format=%D HEAD^..origin/master)
+            if [ -n "$tags" ]; then
+              publish=false
+              echo "::notice::Not uploaded: this commit or a newer one is already published (${tags##*$'\n'}). To upload it anyway, start this workflow by hand."
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+      - name: Check the secrets
+        if: steps.guard.outputs.publish == 'true'
+        env:
+          AIGLANCES_UPLOAD_KEYSTORE_BASE64: ${{ secrets.AIGLANCES_UPLOAD_KEYSTORE_BASE64 }}
+          AIGLANCES_UPLOAD_STORE_PASSWORD: ${{ secrets.AIGLANCES_UPLOAD_STORE_PASSWORD }}
+          AIGLANCES_UPLOAD_KEY_PASSWORD: ${{ secrets.AIGLANCES_UPLOAD_KEY_PASSWORD }}
+          AIGLANCES_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.AIGLANCES_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          missing=""
+          for name in AIGLANCES_UPLOAD_KEYSTORE_BASE64 AIGLANCES_UPLOAD_STORE_PASSWORD AIGLANCES_UPLOAD_KEY_PASSWORD AIGLANCES_PLAY_SERVICE_ACCOUNT_JSON; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+
+      - name: Set up JDK 21
+        if: steps.guard.outputs.publish == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Read-only: pull requests from forks can read master's caches, so nothing from this job may end up in one.
+      - name: Set up Gradle
+        if: steps.guard.outputs.publish == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Set up Android SDK
+        if: steps.guard.outputs.publish == 'true'
+        uses: android-actions/setup-android@v4
+
+      - name: Install SDK packages
+        if: steps.guard.outputs.publish == 'true'
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Read the version name
+        if: steps.guard.outputs.publish == 'true'
+        id: name
+        working-directory: android
+        run: |
+          name=$(./gradlew -q :app:printVersionName)
+          [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected version name"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Write the signing key and Play account
+        if: steps.guard.outputs.publish == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AIGLANCES_UPLOAD_KEYSTORE_BASE64 }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.AIGLANCES_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/play"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/play/upload.p12"
+          printf '%s' "$SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play/account.json"
+
+      - name: Build and upload the bundle
+        if: steps.guard.outputs.publish == 'true'
+        working-directory: android
+        env:
+          AIGLANCES_SIGNING_STORE_FILE: ${{ runner.temp }}/play/upload.p12
+          AIGLANCES_SIGNING_STORE_PASSWORD: ${{ secrets.AIGLANCES_UPLOAD_STORE_PASSWORD }}
+          AIGLANCES_SIGNING_KEY_PASSWORD: ${{ secrets.AIGLANCES_UPLOAD_KEY_PASSWORD }}
+          AIGLANCES_PLAY_SERVICE_ACCOUNT_FILE: ${{ runner.temp }}/play/account.json
+        run: ./gradlew :app:publishReleaseBundle --track "$TRACK"
+
+      # Play Publisher raises versionCode when Play already has a higher one, and writes the one it used here.
+      - name: Read the published version
+        if: steps.guard.outputs.publish == 'true'
+        id: version
+        env:
+          NAME: ${{ steps.name.outputs.name }}
+        run: |
+          code=$(cat android/app/build/intermediates/gpp/release/available-version-codes.txt)
+          [[ "$code" =~ ^[0-9]+$ ]] || { echo "::error::Uploaded, but its versionCode is unknown, so it gets no tag"; exit 1; }
+          echo "tag=android-v$NAME-$code" >> "$GITHUB_OUTPUT"
+          echo "::notice::Published $NAME ($code) to $TRACK"
+
+      - name: Remove the signing key and Play account
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/play"
+
+  tag:
+    name: Tag the release
+    needs: publish
+    # Empty when the upload was skipped.
+    if: needs.publish.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Push the tag
+        env:
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
