@@ -25,6 +25,10 @@ export const readDemo: Read = async (id) => {
       used("monthly", 36, 250, "Credits"), used("monthly", 58, 250, "Machine time"), used("monthly", 12, 250, "Reviews"),
       limit("balance", { amount: { value: 64, unit: "USD", kind: "left" } }),
     ],
+    grok: () => [
+      used("weekly", 57, 101),
+      limit("monthly", { usedPercent: 24, amount: { value: 12, unit: "USD", kind: "used" }, scope: "Pay as you go" }),
+    ],
     zai: () => { throw new UsageError("sign_in", "The key was rejected. Set a new one on the server.") },
   }
   const sample = samples[id]

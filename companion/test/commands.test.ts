@@ -4,9 +4,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
 import { createRun, findCommand } from "../src/command.ts"
+import { limit } from "../src/json.ts"
 import { parseAntigravity, readAntigravity } from "../src/providers/antigravity.ts"
 import { parseChatGpt, readChatGpt } from "../src/providers/chatgpt.ts"
 import { parseClaude, readClaude } from "../src/providers/claude.ts"
+import { parseGrok, readGrok } from "../src/providers/grok.ts"
 import { parseMeta, readMeta } from "../src/providers/meta.ts"
 import { UsageError } from "../src/types.ts"
 import { failsWith, fakeRun, used } from "./helpers.ts"
@@ -154,6 +156,47 @@ test("meta errors", () => {
   assert.throws(parse({ schemaVersion: 1, allowance: null, reason: "no_usage" }), failsWith("no_access"))
   assert.throws(parse({ schemaVersion: 2, allowance: { window: { usedPercent: 1 } } }), failsWith("unreadable"))
   assert.throws(parse({ schemaVersion: 1, allowance: {} }), failsWith("unreadable"))
+})
+
+// Grok: the shape is from version 2.0.21, with made-up figures
+
+const grokAnswer = (values: object) => JSON.stringify({
+  status: "ok", plan: "Premium", period: "weekly", usedPercent: 57.5, resetsAt: "2026-12-27T21:55:11Z",
+  payAsYouGo: { mode: "limited", usedCents: 1200, limitCents: 5000 }, partialFailure: null, ...values,
+})
+const grokWeekly = used("weekly", 57.5, "2026-12-27T21:55:11.000Z")
+const paid = (usedPercent: number | null, value: number) =>
+  limit("monthly", { usedPercent, amount: { value, unit: "USD", kind: "used" }, scope: "Pay as you go" })
+
+test("grok reports the plan's limit, and apart from it what is paid for on top", () => {
+  assert.deepEqual(parseGrok(grokAnswer({})), [grokWeekly, paid(24, 12)])
+  assert.deepEqual(parseGrok(grokAnswer({ period: "monthly", resetsAt: null, payAsYouGo: null })), [used("monthly", 57.5)])
+  // Turned off, and without a limit.
+  assert.deepEqual(parseGrok(grokAnswer({ payAsYouGo: { mode: "disabled", usedCents: 0, limitCents: 0 } })), [grokWeekly])
+  assert.deepEqual(parseGrok(grokAnswer({ payAsYouGo: { mode: "unlimited", usedCents: 350, limitCents: null } })), [grokWeekly, paid(null, 3.5)])
+  // What could be read counts, also when the rest failed.
+  assert.deepEqual(parseGrok(grokAnswer({ payAsYouGo: null, partialFailure: "billing" })), [grokWeekly])
+})
+
+test("grok without usable figures is an error, never zero", () => {
+  const nothing = { usedPercent: null, payAsYouGo: null }
+  assert.throws(() => parseGrok(grokAnswer({ ...nothing })), failsWith("no_access"))
+  assert.throws(() => parseGrok(grokAnswer({ ...nothing, partialFailure: "usage" })), failsWith("unavailable"))
+  assert.throws(() => parseGrok(grokAnswer({ plan: "Free", period: null, payAsYouGo: null })), failsWith("no_access"))
+  assert.throws(() => parseGrok("Usage limits are managed by your team.\n"), failsWith("no_access"))
+  assert.throws(() => parseGrok(grokAnswer({ status: "error" })), failsWith("unavailable"))
+  assert.throws(() => parseGrok(grokAnswer({ usedPercent: undefined })), failsWith("unreadable"))
+  assert.throws(() => parseGrok("Welcome\n"), failsWith("unreadable"))
+})
+
+test("grok says why it has no answer", async () => {
+  const help = { stdout: "Usage: grok [PROMPT]... [COMMAND]\nCommands:\n  usage          Print your plan's usage limit\n" }
+  const read = (usage: object, file: string) => readGrok(fakeRun({ "--help": help, usage }).run, file)
+  assert.deepEqual(await read({ stdout: grokAnswer({}) }, "grok-1"), [grokWeekly, paid(24, 12)])
+  await assert.rejects(read({ code: 1, stderr: "Error: Not signed in. To authenticate without a browser, run:\n  grok login" }, "grok-2"), failsWith("sign_in"))
+  await assert.rejects(read({ code: 1, stderr: "Error: `grok usage` can't show your plan's usage here yet." }, "grok-3"), failsWith("outdated"))
+  await assert.rejects(read({ code: 2, stderr: "error: unexpected argument '--json' found" }, "grok-4"), failsWith("outdated"))
+  await assert.rejects(read({ code: 1, stderr: "Error: timeout" }, "grok-5"), failsWith("unavailable"))
 })
 
 test("a tool that doesn't know the command is never given it as a prompt", async () => {
