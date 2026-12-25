@@ -69,6 +69,10 @@ cd android
 ./gradlew :app:assembleRelease      # minified, unsigned
 ```
 
+### Publish
+
+Every push to master that changes `android/` goes to open testing on Google Play, and gets a tag like `android-v1.26.525-12` (version name and code). To publish to another track, start the "Publish to Google Play" workflow by hand.
+
 ### Demo mode
 
 Debug builds can run on sample accounts, without real keys:
