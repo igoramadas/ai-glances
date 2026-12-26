@@ -1,7 +1,11 @@
 package net.ramadas.aiglances
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.os.Parcelable
 import android.util.SizeF
 import android.util.SparseArray
@@ -11,19 +15,24 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import net.ramadas.aiglances.data.Amount
+import net.ramadas.aiglances.data.BarColorMode
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.Meter
 import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.UsageWindow
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
+import net.ramadas.aiglances.data.WidgetTheme
 import net.ramadas.aiglances.ui.Formats
 import net.ramadas.aiglances.widget.ProviderContent
 import net.ramadas.aiglances.widget.Status
+import net.ramadas.aiglances.widget.WidgetPalette
 import net.ramadas.aiglances.widget.WidgetRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +66,54 @@ class WidgetRestoreTest {
         this is ProgressBar && id == R.id.row_bar -> listOf(this)
         this is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).bars() }
         else -> emptyList()
+    }
+
+    /** The launcher applies the same views again when dark mode changes, without an update from the app. */
+    @Test
+    fun providerColorsStayReadableWhenDarkModeChanges() {
+        val providers = ProviderId.entries
+        val now = System.currentTimeMillis()
+        val content = providers.map { ProviderContent(it, Status.OK, listOf(Meter(UsageWindow.WEEKLY, 68.0)), now) }
+        val renderer = WidgetRenderer(app, now)
+        val modes = listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES).map { night ->
+            app.createConfigurationContext(Configuration(app.resources.configuration).apply {
+                uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or night
+            })
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for ((theme, fill) in listOf(WidgetTheme.MATERIAL to R.color.material_fill, WidgetTheme.GLASS to R.color.glass_fill)) {
+                fun check(color: Int, context: Context, minimum: Double, name: String) {
+                    val contrast = ColorUtils.calculateContrast(color, context.getColor(fill))
+                    assertTrue("$name in $theme, night ${context.resources.configuration.isNightModeActive}: $contrast", contrast >= minimum)
+                }
+                for (style in ListStyle.entries) {
+                    val list = renderer.render(
+                        WidgetConfig(WidgetKind.LIST, providers, theme = theme, listStyle = style, barColorMode = BarColorMode.PROVIDER),
+                        content, SizeF(330f, 900f),
+                    )
+                    for (context in modes) {
+                        val bars = list.apply(context, FrameLayout(context)).bars()
+                        assertEquals(providers.size, bars.size)
+                        bars.forEachIndexed { index, bar ->
+                            check(bar.progressTintList!!.defaultColor, context, 3.0, "${providers[index]} $style")
+                        }
+                    }
+                }
+                for (item in content) {
+                    val config = WidgetConfig(WidgetKind.SQUARE, listOf(item.provider), theme = theme, barColorMode = BarColorMode.PROVIDER)
+                    val number = renderer.render(config.copy(style = SquareStyle.NUMBER), listOf(item), SizeF(160f, 160f))
+                    val pie = renderer.render(config, listOf(item), SizeF(160f, 160f))
+                    val pieColor = WidgetPalette.of(config).barColor(68.0, item.provider, config)
+                    for (context in modes) {
+                        val text = number.apply(context, FrameLayout(context)).findViewById<TextView>(R.id.number)
+                        check(text.currentTextColor, context, 4.5, "${item.provider} number")
+                        val slice = pie.apply(context, FrameLayout(context)).findViewById<ImageView>(R.id.pie)
+                        assertEquals(PorterDuffColorFilter(pieColor.resolve(context), PorterDuff.Mode.SRC_ATOP), slice.colorFilter)
+                        check(pieColor.resolve(context), context, 3.0, "${item.provider} pie")
+                    }
+                }
+            }
+        }
     }
 
     @Test
