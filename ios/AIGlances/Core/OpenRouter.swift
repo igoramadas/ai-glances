@@ -27,14 +27,21 @@ enum OpenRouter {
             if data["limit_reset"] == .null {
                 return UsageReport(meters: [Meter(window: .balance, amount: Amount(value: remaining, currency: "USD"))])
             }
-            let spend = cap == 0 ? data.number("spend_usd") ?? 0 : cap - remaining
-            if let window = data.text("limit_reset").flatMap({ windows[$0] }),
-               let meter = used(window, cap: cap, spend: spend) {
+            if let reset = data.text("limit_reset"), let window = windows[reset],
+               let meter = used(window, cap: cap, spend: cap == 0 ? zeroCapSpend(data, reset) : cap - remaining) {
                 return UsageReport(meters: [meter])
             }
         }
         guard let monthly = data.number("usage_monthly") else { throw UsageFailure(error: .unreadable) }
         return UsageReport(meters: [Meter(window: .monthly, amount: dollarsUsed(monthly))])
+    }
+
+    /// Spend against a $0 key limit. The documented limit_remaining stops at 0, so it comes from the reset window's usage.
+    private static func zeroCapSpend(_ data: JSONValue, _ reset: String) -> Double {
+        let remaining = data.number("limit_remaining") ?? 0
+        if remaining < 0 { return -remaining }
+        let byok = data.bool("include_byok_in_limit") == true ? data.number("byok_usage_\(reset)") : nil
+        return (data.number("usage_\(reset)") ?? 0) + (byok ?? 0)
     }
 
     private static func lifetimeRemaining(_ raw: JSONValue) -> Double? {

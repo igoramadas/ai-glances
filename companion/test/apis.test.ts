@@ -73,6 +73,21 @@ test("openrouter reports zero-dollar caps as exhausted", async () => {
   await assert.rejects(openRouter({ limit: -1, limit_reset: null, limit_remaining: 0 }), failsWith("unreadable"))
 })
 
+test("openrouter reports the reset window's spend against a zero-dollar key limit", async () => {
+  const usage = { usage_daily: 1, usage_weekly: 2, usage_monthly: 3, usage: 9 }
+  const byok = { byok_usage_daily: 10, byok_usage_weekly: 20, byok_usage_monthly: 30 }
+  for (const [window, spend, byokSpend] of [["daily", 1, 10], ["weekly", 2, 20], ["monthly", 3, 30]] as const) {
+    const exhausted = (value: number) => [limit(window, { usedPercent: 100, amount: usd(value) })]
+    const key = { limit: 0, limit_reset: window }
+    assert.deepEqual(await openRouter({ ...key, limit_remaining: 0, ...usage, ...byok }), exhausted(spend))
+    assert.deepEqual(await openRouter({ ...key, ...usage }), exhausted(spend))
+    assert.deepEqual(await openRouter({ ...key, limit_remaining: 0, include_byok_in_limit: true, ...usage, ...byok }),
+      exhausted(spend + byokSpend))
+    assert.deepEqual(await openRouter({ ...key, limit_remaining: -4, ...usage }), exhausted(4))
+    assert.deepEqual(await openRouter({ ...key, limit_remaining: 0 }), exhausted(0))
+  }
+})
+
 test("opencode go reports the windows it got", async () => {
   const usage = {
     rolling: { status: "ok", percent: 30, resetsAt: "2026-11-21T15:00:00.000Z" },

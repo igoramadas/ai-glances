@@ -34,7 +34,7 @@ object OpenRouter : UsageAdapter {
                 return UsageReport(listOf(Meter(UsageWindow.BALANCE, amount = Amount(remaining, "USD"))))
             }
             val window = windows[data.text("limit_reset")]
-            val spend = if (cap == 0.0) data.number("spend_usd") ?: 0.0 else cap - remaining
+            val spend = if (cap == 0.0) zeroCapSpend(data) else cap - remaining
             if (window != null) used(window, cap, spend)?.let { return UsageReport(listOf(it)) }
         }
         val monthly = data.number("usage_monthly") ?: unreadable()
@@ -42,6 +42,15 @@ object OpenRouter : UsageAdapter {
     }
 
     private data class Budget(val meter: Meter, val remaining: Double)
+
+    /** Spend against a $0 key limit. The documented limit_remaining stops at 0, so it comes from the reset window's usage. */
+    private fun zeroCapSpend(data: JsonObject): Double {
+        val remaining = data.number("limit_remaining") ?: 0.0
+        if (remaining < 0) return -remaining
+        val window = data.text("limit_reset")
+        val byok = if (data.boolean("include_byok_in_limit") == true) data.number("byok_usage_$window") else null
+        return (data.number("usage_$window") ?: 0.0) + (byok ?: 0.0)
+    }
 
     private fun lifetimeRemaining(raw: JsonObject): Double? {
         val cap = raw.number("limit_usd") ?: return null

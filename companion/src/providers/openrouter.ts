@@ -25,6 +25,14 @@ function lifetimeRemaining(raw: Json): number | null {
   return cap === 0 ? 0 : number(raw.remaining_usd)
 }
 
+/** Spend against a $0 key limit. The documented limit_remaining stops at 0, so it comes from the reset window's usage. */
+function zeroCapSpend(data: Json): number {
+  const remaining = number(data.limit_remaining) ?? 0
+  if (remaining < 0) return -remaining
+  const byok = data.include_byok_in_limit === true ? number(data[`byok_usage_${data.limit_reset}`]) : null
+  return (number(data[`usage_${data.limit_reset}`]) ?? 0) + (byok ?? 0)
+}
+
 /** Official: https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key. */
 export const readOpenRouter: ApiReader = async (fetch, { key }) => {
   const data = object((await getJson(fetch, "https://openrouter.ai/api/v1/key", key)).data) ?? unreadable()
@@ -50,7 +58,7 @@ export const readOpenRouter: ApiReader = async (fetch, { key }) => {
   if (cap !== null && cap >= 0 && remaining !== null) {
     if (data.limit_reset === null) return [limit("balance", { amount: usd(remaining, "left") })]
     const window = period(data.limit_reset)
-    const spend = cap === 0 ? number(data.spend_usd) ?? 0 : cap - remaining
+    const spend = cap === 0 ? zeroCapSpend(data) : cap - remaining
     const percent = cap === 0 ? 100 : spend / cap * 100
     if (window && Number.isFinite(percent)) return [limit(window, { usedPercent: percent, amount: usd(spend) })]
   }

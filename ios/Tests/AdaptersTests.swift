@@ -84,6 +84,24 @@ struct AdaptersTests {
         #expect(await failure { _ = try await openRouter(#"{"limit":-1,"limit_reset":null,"limit_remaining":0}"#) } == .unreadable)
     }
 
+    @Test func openRouterReportsTheResetWindowsSpendAgainstAZeroDollarKeyLimit() async throws {
+        let usage = #""usage_daily":1,"usage_weekly":2,"usage_monthly":3,"usage":9"#
+        let byok = #""byok_usage_daily":10,"byok_usage_weekly":20,"byok_usage_monthly":30"#
+        let windows: [(String, UsageWindow, Double)] = [("daily", .daily, 1), ("weekly", .weekly, 2), ("monthly", .monthly, 3)]
+        for (name, window, spend) in windows {
+            func exhausted(_ value: Double) -> [Meter] {
+                [Meter(window: window, percent: 100, amount: Amount(value: value, currency: "USD", isUsed: true))]
+            }
+            let key = #""limit":0,"limit_reset":"\#(name)""#
+            #expect(try await openRouter(#"{\#(key),"limit_remaining":0,\#(usage),\#(byok)}"#) == exhausted(spend))
+            #expect(try await openRouter(#"{\#(key),\#(usage)}"#) == exhausted(spend))
+            #expect(try await openRouter(#"{\#(key),"limit_remaining":0,"include_byok_in_limit":true,\#(usage),\#(byok)}"#) ==
+                exhausted(spend * 11))
+            #expect(try await openRouter(#"{\#(key),"limit_remaining":-4,\#(usage)}"#) == exhausted(4))
+            #expect(try await openRouter(#"{\#(key),"limit_remaining":0}"#) == exhausted(0))
+        }
+    }
+
     // OpenCode Go: https://opencode.ai/docs/go/
 
     @Test func openCodeGoReportsItsThreeWindows() async throws {

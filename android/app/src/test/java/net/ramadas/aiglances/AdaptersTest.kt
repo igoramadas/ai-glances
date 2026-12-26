@@ -119,6 +119,22 @@ class AdaptersTest {
         assertEquals(UsageError.UNREADABLE, failure { openRouter("""{"limit":-1,"limit_reset":null,"limit_remaining":0}""") })
     }
 
+    @Test
+    fun `openrouter reports the reset window's spend against a zero-dollar key limit`() {
+        val usage = """"usage_daily":1,"usage_weekly":2,"usage_monthly":3,"usage":9"""
+        val byok = """"byok_usage_daily":10,"byok_usage_weekly":20,"byok_usage_monthly":30"""
+        listOf(UsageWindow.DAILY to 1.0, UsageWindow.WEEKLY to 2.0, UsageWindow.MONTHLY to 3.0).forEach { (window, spend) ->
+            fun exhausted(value: Double) = listOf(Meter(window, 100.0, Amount(value, "USD", isUsed = true)))
+            val key = """"limit":0,"limit_reset":"${window.name.lowercase()}""""
+            assertEquals(exhausted(spend), openRouter("""{$key,"limit_remaining":0,$usage,$byok}"""))
+            assertEquals(exhausted(spend), openRouter("""{$key,$usage}"""))
+            assertEquals(exhausted(spend * 11),
+                openRouter("""{$key,"limit_remaining":0,"include_byok_in_limit":true,$usage,$byok}"""))
+            assertEquals(exhausted(4.0), openRouter("""{$key,"limit_remaining":-4,$usage}"""))
+            assertEquals(exhausted(0.0), openRouter("""{$key,"limit_remaining":0}"""))
+        }
+    }
+
     // OpenCode Go: https://opencode.ai/docs/go/
 
     @Test
