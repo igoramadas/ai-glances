@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +43,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,6 +106,9 @@ fun SettingsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            if (state.server?.isDemo == true) item {
+                Centered { DemoCard(ownKeys = state.accounts.values.any { !it.fromServer }) { app.scope.launch { app.disconnectServer() } } }
+            }
             item { Centered { SectionTitle(stringResource(R.string.section_widgets)) } }
             if (widgets.isEmpty()) {
                 item {
@@ -167,7 +174,7 @@ fun SettingsScreen(
     }
     openServer?.let { setup ->
         key(setup) {
-            ServerSheet(app, setup, state.server, state.accounts.values.count { it.fromServer }, onDismiss = { onOpenServer(null) })
+            ServerSheet(app, setup, state, onDismiss = { onOpenServer(null) })
         }
     }
 }
@@ -306,8 +313,9 @@ private fun ConnectedItem(
                     val problem = if (server?.error == null) problem(record, fromServer = server != null)
                     else record?.fetchedAt?.takeIf { it > 0 }?.let { stringResource(R.string.status_failed_from, Formats(context).time(it)) }
                         ?: stringResource(R.string.status_failed)
+                    val updated = record?.let { Formats(context).updated(it.fetchedAt) }.orEmpty()
                     Text(
-                        problem ?: record?.let { Formats(context).updated(it.fetchedAt) }.orEmpty(),
+                        problem ?: if (server?.isDemo == true) stringResource(R.string.demo_and, updated) else updated,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.run { if (problem != null) error else onSurfaceVariant },
                     )
@@ -315,6 +323,25 @@ private fun ConnectedItem(
                 Chevron()
             }
             record?.report?.meters?.forEach { MeterRow(it) }
+        }
+    }
+}
+
+/** Says at the top that nothing below is real, with the way out. */
+@Composable
+private fun DemoCard(ownKeys: Boolean, onLeave: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().padding(top = 8.dp), groupShape(0, 1), colors.tertiaryContainer) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.demo_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.demo_text) + if (ownKeys) " " + stringResource(R.string.demo_own_keys) else "",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(
+                onLeave, Modifier.align(Alignment.End),
+                colors = ButtonDefaults.buttonColors(colors.onTertiaryContainer, colors.tertiaryContainer),
+            ) { Text(stringResource(R.string.demo_leave)) }
         }
     }
 }
@@ -334,13 +361,21 @@ private fun ServerItem(server: Server?, onClick: () -> Unit) {
             ServerGlyph(connected = server != null)
             Column(Modifier.weight(1f)) {
                 Text(
-                    server?.url?.substringAfter("://") ?: stringResource(R.string.server_set_up),
+                    when {
+                        server == null -> stringResource(R.string.server_set_up)
+                        server.isDemo -> stringResource(R.string.demo)
+                        else -> server.url.substringAfter("://")
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    problem ?: server?.let { Formats(context).updated(it.fetchedAt) } ?: stringResource(R.string.server_summary),
+                    when {
+                        server == null -> stringResource(R.string.server_summary)
+                        server.isDemo -> stringResource(R.string.demo_summary)
+                        else -> problem ?: Formats(context).updated(server.fetchedAt)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = when {
                         problem != null -> colors.error

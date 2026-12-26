@@ -57,7 +57,7 @@ fun ProviderSheet(
     SetupSheet(secure = entersKey, onDismiss) {
         SheetHeader(
             info.name,
-            stringResource(if (fromServer) R.string.route_from_server else routeText(info.route)),
+            stringResource(if (state.isDemo(info.id)) R.string.demo_provider else if (fromServer) R.string.route_from_server else routeText(info.route)),
             icon = { Monogram(info, enabled = account != null || info.adapter != null) },
         )
         problem(record, fromServer)?.let { ErrorText(it) }
@@ -67,11 +67,14 @@ fun ProviderSheet(
             Text(stringResource(info.notes), style = MaterialTheme.typography.bodyMedium)
         }
         if (account == null && reason != null) {
-            Text(stringResource(R.string.missing_on_server, reason), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (state.server.isDemo) reason else stringResource(R.string.missing_on_server, reason),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         when {
             entersKey || (account != null && !fromServer) -> {
-                if (state.server != null && entersKey) Text(stringResource(R.string.own_key_wins, info.name), style = MaterialTheme.typography.bodyMedium)
+                if (state.server?.isDemo == false && entersKey) Text(stringResource(R.string.own_key_wins, info.name), style = MaterialTheme.typography.bodyMedium)
                 SetupForm(app, info, account?.takeUnless { fromServer }, entersKey, onReplace = { entersKey = true }, onDismiss)
             }
             else -> Row(
