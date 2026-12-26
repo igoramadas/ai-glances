@@ -46,7 +46,7 @@ struct WidgetGuideView: View {
 
     private var preview: some View {
         let now = Date.now
-        let palette = WidgetPalette(config, dark: isDark)
+        let palette = WidgetPalette(config, dark: isDark, providerColors: model.state.providerColors)
         let content = widgetContent(usesSamples ? .sample(now) : model.state, config, lowPower: false, now: now)
         return WidgetContentView(config: config, content: content, palette: palette, formats: Formats(now: now))
             .padding(16)
@@ -85,6 +85,8 @@ struct WidgetGuideView: View {
             LabeledContent(kind == .list ? "Providers" : "Provider", value: shown.isEmpty ? "None connected" : shown.formatted(.list(type: .and)))
             LabeledContent("Limit", value: config.window.map(Formats().window) ?? (config.allLimits ? "All that fit" : "Closest to running out"))
             if kind == .square { LabeledContent("Style", value: config.style == .pie ? "Pie" : "Number") }
+            if kind == .list { LabeledContent("Style", value: config.listStyle == .compact ? "Compact" : "Default") }
+            LabeledContent("Bar color", value: config.barColorMode == .usage ? "Usage" : "Provider")
             LabeledContent("Theme", value: config.theme.name)
             LabeledContent("Background", value: background)
             LabeledContent("Transparency", value: Formats().percent(Double(config.effectiveTransparency)))

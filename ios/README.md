@@ -9,6 +9,7 @@ It needs iOS or iPadOS 26. That version brought Liquid Glass and the current wid
 | | Android | iPhone and iPad |
 |---|---|---|
 | Add and edit widgets | In the app | iOS only lets you do this on the Home Screen: touch and hold the widget, then tap Edit Widget. The app shows a preview, the steps, and the widgets you have placed with their settings. |
+| Provider bar colors | Set per widget | Set a provider's color in its details in the app. Widgets with Bar Color set to Provider share that color. |
 | Refresh | At the interval you choose | iOS decides the exact time, often every 15 to 60 minutes. The interval is the shortest time between two refreshes. The refresh button on a widget works right away. |
 | Transparency | Shows your wallpaper | iOS never shows the wallpaper behind a widget's own background, so a higher transparency only softens its color. |
 | Glass theme | Drawn by the app | Drawn by the app too. When you choose Clear or Tinted for your Home Screen, iOS replaces every widget's background with real Liquid Glass and picks the colors, in both themes. |

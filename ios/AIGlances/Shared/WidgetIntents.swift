@@ -88,6 +88,16 @@ extension SquareStyle: AppEnum {
     static let caseDisplayRepresentations: [SquareStyle: DisplayRepresentation] = [.pie: "Pie", .number: "Number"]
 }
 
+extension ListStyle: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Style"
+    static let caseDisplayRepresentations: [ListStyle: DisplayRepresentation] = [.standard: "Default", .compact: "Compact"]
+}
+
+extension BarColorMode: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Bar Color"
+    static let caseDisplayRepresentations: [BarColorMode: DisplayRepresentation] = [.usage: "Usage", .provider: "Provider"]
+}
+
 extension WidgetTheme: AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Theme"
     static let caseDisplayRepresentations: [WidgetTheme: DisplayRepresentation] = [.material: "Material", .glass: "Glass"]
@@ -118,6 +128,8 @@ struct SquareIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var limit: LimitChoice
     @Parameter(title: "Style", default: .pie)
     var style: SquareStyle
+    @Parameter(title: "Bar Color", default: .usage)
+    var barColorMode: BarColorMode
     @Parameter(title: "Theme", default: .material)
     var theme: WidgetTheme
     @Parameter(title: "Background", default: .automatic)
@@ -132,7 +144,8 @@ struct SquareIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var config: WidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, style: style, theme: theme,
-            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset
+            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
+            barColorMode: barColorMode
         )
     }
 }
@@ -146,6 +159,8 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var provider: ProviderEntity?
     @Parameter(title: "Limits", default: .all)
     var limit: BarLimitChoice
+    @Parameter(title: "Bar Color", default: .usage)
+    var barColorMode: BarColorMode
     @Parameter(title: "Theme", default: .material)
     var theme: WidgetTheme
     @Parameter(title: "Background", default: .automatic)
@@ -161,7 +176,7 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, allLimits: limit == .all,
             theme: theme, background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes,
-            showReset: showReset
+            showReset: showReset, barColorMode: barColorMode
         )
     }
 }
@@ -175,6 +190,10 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var providers: [ProviderEntity]?
     @Parameter(title: "Limit to Show", default: .automatic)
     var limit: LimitChoice
+    @Parameter(title: "Style", default: .standard)
+    var listStyle: ListStyle
+    @Parameter(title: "Bar Color", default: .usage)
+    var barColorMode: BarColorMode
     @Parameter(title: "Theme", default: .material)
     var theme: WidgetTheme
     @Parameter(title: "Background", default: .automatic)
@@ -189,7 +208,8 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var config: WidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: (providers ?? []).compactMap(\.provider), window: limit.window, theme: theme,
-            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset
+            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
+            listStyle: listStyle, barColorMode: barColorMode
         )
     }
 }

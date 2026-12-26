@@ -60,10 +60,33 @@ struct WidgetPalette: Equatable, Sendable {
     var onTrack: RGB
     var high: RGB
     var critical: RGB
+    private var monochrome = false
+    private let barColorMode: BarColorMode
+    private let providerColors: [ProviderId: Int]
 
     func level(_ percent: Double) -> RGB { percent >= Self.critical ? critical : percent >= Self.high ? high : accent }
 
-    init(_ config: WidgetConfig, dark: Bool) {
+    func barColor(_ percent: Double, provider: ProviderId) -> RGB {
+        if monochrome { return .white }
+        if barColorMode == .provider { return RGB(providerColors[provider] ?? ProviderInfo[provider].defaultColor) }
+        let onDark = text.red > 0.5
+        let base: RGB = switch percent {
+        case 90...: RGB(onDark ? 0xFFB4AB : 0xB3151C)
+        case 75..<90: RGB(onDark ? 0xFFC285 : 0x8A4600)
+        case 50..<75: RGB(onDark ? 0xEBD16F : 0x775B00)
+        default: RGB(onDark ? 0x91D9A2 : 0x237244)
+        }
+        let top = RGB.white.opacity(sheen).over(fill)
+        for step in 0..<10 {
+            let candidate = text.opacity(Double(step) / 10).over(base)
+            if min(candidate.contrast(on: fill), candidate.contrast(on: top)) >= 4.5 { return candidate }
+        }
+        return text
+    }
+
+    init(_ config: WidgetConfig, dark: Bool, providerColors: [ProviderId: Int] = [:]) {
+        barColorMode = config.barColorMode
+        self.providerColors = providerColors
         let isGlass = config.theme == .glass
         let system = dark ? RGB(0x1C1C1E) : .white
         let color = config.background.map { RGB($0) } ?? (isGlass ? RGB(dark ? 0x101014 : 0xE9EFF7) : RGB(dark ? 0x0E1513 : 0xF0F7F4))
@@ -109,6 +132,7 @@ struct WidgetPalette: Equatable, Sendable {
     /// For places where iOS removes the background and colors the widget itself. It keeps only how opaque each part is.
     static let system: WidgetPalette = {
         var palette = WidgetPalette(WidgetConfig(kind: .square, theme: .glass), dark: true)
+        palette.monochrome = true
         palette.text = .white
         palette.textSecondary = .white.opacity(0.8)
         palette.accent = .white

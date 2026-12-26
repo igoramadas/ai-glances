@@ -103,6 +103,12 @@ enum class WidgetTheme(val defaultTransparency: Int) { MATERIAL(0), GLASS(30) }
 enum class SquareStyle { NUMBER, PIE }
 
 @Serializable
+enum class ListStyle { DEFAULT, COMPACT }
+
+@Serializable
+enum class BarColorMode { USAGE, PROVIDER }
+
+@Serializable
 data class WidgetConfig(
     val kind: WidgetKind,
     val providers: List<ProviderId> = emptyList(),
@@ -116,6 +122,9 @@ data class WidgetConfig(
     val transparency: Int? = null,
     val intervalMinutes: Int = DEFAULT_INTERVAL,
     val showReset: Boolean = true,
+    val listStyle: ListStyle = ListStyle.DEFAULT,
+    val barColorMode: BarColorMode = BarColorMode.USAGE,
+    val providerColors: Map<ProviderId, Int> = emptyMap(),
 ) {
     val effectiveTransparency: Int get() = transparency ?: theme.defaultTransparency
 

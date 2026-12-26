@@ -212,6 +212,33 @@ struct WidgetPaletteTests {
         let palette = WidgetPalette(WidgetConfig(kind: .bar), dark: false)
         #expect([79, 80, 94.9, 95, 120].map(palette.level) == [palette.accent, palette.high, palette.high, palette.critical, palette.critical])
     }
+
+    @Test func widgetColorsChangeAtEachUsageThreshold() {
+        let palette = WidgetPalette(WidgetConfig(kind: .list), dark: false, providerColors: [.claude: 0x123456])
+        let usage: [Double] = [0, 49.9, 50, 74.9, 75, 89.9, 90, 120]
+        let colors = [0x237244, 0x237244, 0x775B00, 0x775B00, 0x8A4600, 0x8A4600, 0xB3151C, 0xB3151C]
+        #expect(usage.map { palette.barColor($0, provider: .claude) } == colors.map { RGB($0) })
+    }
+
+    @Test func providerColorsUseAnOverrideOrTheProviderDefault() {
+        let config = WidgetConfig(kind: .list, barColorMode: .provider)
+        let palette = WidgetPalette(config, dark: false, providerColors: [.claude: 0x123456])
+        #expect(palette.barColor(0, provider: .claude) == RGB(0x123456))
+        #expect(palette.barColor(100, provider: .claude) == RGB(0x123456))
+        #expect(palette.barColor(100, provider: .chatgpt) == RGB(ProviderInfo[.chatgpt].defaultColor))
+        #expect(WidgetPalette.system.barColor(100, provider: .chatgpt) == .white)
+    }
+
+    @Test func widgetDefaultsAndSavedProviderColorsAreBackwardCompatible() throws {
+        let config = WidgetConfig(kind: .list)
+        #expect(config.listStyle == .standard)
+        #expect(config.barColorMode == .usage)
+        var state = try JSONDecoder().decode(AppState.self, from: Data(#"{"accounts":{},"usage":{}}"#.utf8))
+        #expect(state.providerColors.isEmpty)
+        state.providerColors[.claude] = 0x123456
+        let saved = try JSONEncoder().encode(state)
+        #expect(try JSONDecoder().decode(AppState.self, from: saved) == state)
+    }
 }
 
 struct AppLinkTests {

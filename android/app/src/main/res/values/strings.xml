@@ -158,6 +158,12 @@
     <string name="setting_style">Style</string>
     <string name="style_number">Number</string>
     <string name="style_pie">Pie</string>
+    <string name="style_default">Default</string>
+    <string name="style_compact">Compact</string>
+    <string name="setting_bar_color">Bar color</string>
+    <string name="bar_color_usage">Usage</string>
+    <string name="bar_color_provider">Provider</string>
+    <string name="color_provider_default">Default</string>
     <string name="setting_theme">Theme</string>
     <string name="theme_material">Material</string>
     <string name="theme_glass">Glass</string>

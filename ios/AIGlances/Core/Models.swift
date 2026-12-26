@@ -104,6 +104,27 @@ struct AppState: Codable, Equatable, Sendable {
     var accounts: [ProviderId: Account] = [:]
     var usage: [ProviderId: UsageRecord] = [:]
     var server: Server?
+    var providerColors: [ProviderId: Int] = [:]
+
+    init(
+        accounts: [ProviderId: Account] = [:], usage: [ProviderId: UsageRecord] = [:], server: Server? = nil,
+        providerColors: [ProviderId: Int] = [:]
+    ) {
+        self.accounts = accounts
+        self.usage = usage
+        self.server = server
+        self.providerColors = providerColors
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            accounts: try values.decode([ProviderId: Account].self, forKey: .accounts),
+            usage: try values.decode([ProviderId: UsageRecord].self, forKey: .usage),
+            server: try values.decodeIfPresent(Server.self, forKey: .server),
+            providerColors: try values.decodeIfPresent([ProviderId: Int].self, forKey: .providerColors) ?? [:]
+        )
+    }
 
     /// The connected providers, in the order the app lists them.
     var connected: [ProviderId] { ProviderId.allCases.filter { accounts[$0] != nil } }
@@ -118,6 +139,10 @@ enum WidgetTheme: String, CaseIterable, Sendable {
 }
 
 enum SquareStyle: String, CaseIterable, Sendable { case pie, number }
+
+enum ListStyle: String, CaseIterable, Sendable { case standard, compact }
+
+enum BarColorMode: String, CaseIterable, Sendable { case usage, provider }
 
 /// The background colors to choose from. `automatic` is the theme's own, which follows dark mode.
 enum WidgetBackground: String, CaseIterable, Sendable {
@@ -157,6 +182,8 @@ struct WidgetConfig: Equatable, Sendable {
     var transparency: Int?
     var intervalMinutes = 30
     var showReset = true
+    var listStyle = ListStyle.standard
+    var barColorMode = BarColorMode.usage
 
     var effectiveTransparency: Int { transparency ?? theme.defaultTransparency }
 

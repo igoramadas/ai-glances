@@ -32,7 +32,7 @@
                 android:orientation="horizontal"
                 android:visibility="gone">
 
-                <TextView android:id="@+id/badge" style="@style/Widget.Badge" />
+                <include layout="@layout/widget_avatar" />
 
                 <TextView
                     android:id="@+id/name"

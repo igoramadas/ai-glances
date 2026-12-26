@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.AppState
+import net.ramadas.aiglances.data.BarColorMode
+import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.UsageWindow
 import net.ramadas.aiglances.data.WidgetConfig
@@ -199,7 +201,15 @@ private fun Settings(
                     config.style,
                 ) { onChange(config.copy(style = it)) }
             }
+        } else if (config.kind == WidgetKind.LIST) {
+            Setting(R.string.setting_style) {
+                Segments(
+                    listOf(ListStyle.DEFAULT to R.string.style_default, ListStyle.COMPACT to R.string.style_compact),
+                    config.listStyle,
+                ) { onChange(config.copy(listStyle = it)) }
+            }
         }
+        BarColorSetting(config, onChange)
         Setting(R.string.setting_theme) {
             Segments(
                 listOf(WidgetTheme.MATERIAL to R.string.theme_material, WidgetTheme.GLASS to R.string.theme_glass),
@@ -304,6 +314,37 @@ private val BACKGROUNDS = listOf(
     0xF2C14E to R.string.color_amber,
     0x8C2F4B to R.string.color_rose,
 )
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BarColorSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Unit) {
+    Setting(R.string.setting_bar_color) {
+        Segments(
+            listOf(BarColorMode.USAGE to R.string.bar_color_usage, BarColorMode.PROVIDER to R.string.bar_color_provider),
+            config.barColorMode,
+        ) { onChange(config.copy(barColorMode = it)) }
+        if (config.barColorMode == BarColorMode.PROVIDER) {
+            config.providers.forEach { provider ->
+                val info = Providers[provider]
+                val selected = config.providerColors[provider]
+                Text(info.name, style = MaterialTheme.typography.labelLarge)
+                FlowRow(Modifier.selectableGroup()) {
+                    Swatch(
+                        Color(0xFF000000 or info.defaultColor.toLong()),
+                        stringResource(R.string.color_provider_default),
+                        selected == null,
+                        auto = true,
+                    ) { onChange(config.copy(providerColors = config.providerColors - provider)) }
+                    BACKGROUNDS.forEach { (rgb, name) ->
+                        Swatch(Color(0xFF000000 or rgb.toLong()), stringResource(name), selected == rgb) {
+                            onChange(config.copy(providerColors = config.providerColors + (provider to rgb)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

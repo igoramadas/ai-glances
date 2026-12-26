@@ -115,6 +115,13 @@ final class AppModel {
         }
     }
 
+    func setProviderColor(_ id: ProviderId, _ rgb: Int?) async -> String? {
+        await attempt {
+            try AppGroup.store.update { $0.providerColors[id] = rgb }
+            return nil
+        }
+    }
+
     private func attempt(_ action: () async throws -> String?) async -> String? {
         do {
             let problem = try await action()
