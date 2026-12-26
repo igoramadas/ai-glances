@@ -25,7 +25,7 @@ npm install
 npm start
 ```
 
-No domain or VPN? Run `npm run relay` and choose "AI Glances relay" in the app. The computer encrypts the figures and uploads them to a [relay](relay/README.md) that can't read them. Uploading is off unless you turn it on.
+No domain or VPN? Run `npm run relay` and choose "AI Glances relay" in the app. The computer encrypts the figures and uploads them to a [relay](relay/README.md) that can't read them. Uploading is off unless you turn it on. Every push to master that changes `relay/` deploys the relay to Cloudflare Workers.
 
 Without a computer that is always on, you can give the app an API key for eight of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
 
