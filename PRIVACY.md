@@ -2,7 +2,7 @@
 
 Last updated: 26 December 2026
 
-AI Glances shows how much of your AI subscriptions you have used, in an app and in widgets for Android, iPhone and iPad. **We don't collect information about you.** The app has no account, no ads, no analytics and no tracking. It sends nothing to us, with one exception that you choose: the [relay](#the-relay-optional), which only passes on encrypted figures that we can't read.
+AI Glances shows how much of your AI subscriptions you have used, in an app and in widgets for Android, iPhone and iPad. **The app doesn't collect information about you.** The app has no account, no ads, no analytics and no tracking. It sends nothing to us, with one exception that you choose: the [relay](#the-relay-optional), which only passes on encrypted figures that we can't read.
 
 ## Who is responsible
 
@@ -29,6 +29,12 @@ The app connects only to the services that you set up:
 As with any internet connection, these services can see your IP address. Requests also contain the name and version of the app.
 
 We don't sell your data. Without the relay, we don't receive any of it.
+
+## This website
+
+The landing page at `aiglances.ramadas.net` is a static site hosted on Cloudflare Workers by Cloudflare, Inc. When you visit it, Cloudflare processes your IP address, the requested page, the time and browser information to deliver the website and protect it against attacks. We don't keep our own access logs.
+
+To understand basic website traffic, the landing page uses a self-hosted instance of Umami at `todeolho.ramadas.net`. It sets no cookies, doesn't track you across websites and collects only aggregated visit statistics, such as pages viewed, referrer, browser, device type and country. Our legitimate interest is measuring this basic aggregated traffic without cookies (Art. 6(1)(f) GDPR).
 
 ## The relay (optional)
 
