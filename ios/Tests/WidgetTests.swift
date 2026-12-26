@@ -171,12 +171,21 @@ struct FormatsTests {
         #expect(formats.label(Meter(window: .monthly, amount: Amount(value: 1, isUsed: true))) == "Used this month")
     }
 
-    @Test func compactResetShowsHoursOrRoundedUpMinutes() {
+    @Test func compactResetShowsMinutesHoursOrDays() {
         func reset(_ seconds: TimeInterval) -> String? {
             formats.resetDuration(Meter(window: .weekly, resetsAt: now + seconds))
         }
-        #expect(reset(144 * 3600) == "144h")
+        #expect(reset(144 * 3600) == "6d")
+        #expect(reset(4 * 24 * 3600) == "4d")
+        #expect(reset(60 * 3600) == "3d")
+        #expect(reset(60 * 3600 - 60) == "2d")
+        #expect(reset(36 * 3600 + 1) == "2d")
+        #expect(reset(36 * 3600) == "36h")
+        #expect(reset(25 * 3600) == "25h")
+        #expect(reset(12 * 3600) == "12h")
         #expect(reset(60 * 60) == "1h")
+        #expect(reset(59 * 60 + 1) == "1h")
+        #expect(reset(59 * 60) == "59m")
         #expect(reset(32 * 60 + 1) == "33m")
         #expect(reset(1) == "1m")
         #expect(reset(0) == nil)

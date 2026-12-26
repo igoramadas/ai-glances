@@ -272,12 +272,12 @@ class WidgetRestoreTest {
     }
 
     @Test
-    fun compactResetFormatsHoursOrRoundedUpMinutes() {
+    fun compactResetFormatsMinutesHoursOrDays() {
         val now = 100_000L
         val formats = Formats(app, now)
         fun reset(millis: Long) = formats.resetDuration(Meter(UsageWindow.WEEKLY, resetsAt = now + millis))
 
-        assertEquals("144h", reset(144 * 60 * 60_000L))
+        assertEquals("6d", reset(144 * 60 * 60_000L))
         assertEquals("1h", reset(60 * 60_000L))
         assertEquals("33m", reset(32 * 60_000L + 1))
         assertEquals("1m", reset(1))
