@@ -129,9 +129,10 @@ class ScreenshotTest {
         }
 
         firstPage()
-        repeat(PAGES) { if (!device.hasObject(By.desc("Refresh"))) nextPage() }
+        repeat(PAGES) { if (!device.hasObject(By.text("OpenCode Go"))) nextPage() }
         val tapped = System.currentTimeMillis()
-        find(By.desc("Refresh")).click()
+        find(By.res("android:id/background").hasDescendant(By.text("OpenCode Go")))
+            .findObject(By.desc("Refresh")).click()
         waitUntil("The refresh button did nothing") { state.usage.values.any { it.fetchedAt >= tapped } }
 
         open(MainActivity.intent(app))
@@ -174,7 +175,11 @@ class ScreenshotTest {
             open(MainActivity.intent(app))
             find(By.text("Claude"))
             save("server-connected$suffix")
-            repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 8 / 10, device.displayWidth / 2, device.displayHeight * 2 / 10, 15) }
+            repeat(5) {
+                if (!device.hasObject(By.textContains("isn't installed on the server"))) {
+                    device.swipe(device.displayWidth / 2, device.displayHeight * 8 / 10, device.displayWidth / 2, device.displayHeight * 2 / 10, 15)
+                }
+            }
             find(By.textContains("isn't installed on the server"))
             save("server-more$suffix")
             open(MainActivity.serverIntent(app))
