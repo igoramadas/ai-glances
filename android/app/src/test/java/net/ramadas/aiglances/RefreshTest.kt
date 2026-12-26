@@ -3,6 +3,7 @@ package net.ramadas.aiglances
 import androidx.datastore.core.DataStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -172,6 +173,16 @@ class UsageRepositoryTest {
         repository.refresh(listOf(zai))
         assertEquals(UsageError.SIGN_IN, store.data.value.usage[zai]?.error)
         assertEquals(0, requests)
+    }
+
+    @Test
+    fun `a connection that Android opens a moment later is used`() = runTest {
+        val repository = UsageRepository(
+            store, credentials, Http { _, _, _ -> HttpResult(200, "{}") }, this, { delay(500); true }, { time },
+            { UsageAdapter { _, _ -> report } },
+        )
+        repository.refresh(listOf(zai))
+        assertEquals(UsageRecord(report, fetchedAt = time, attemptedAt = time), store.data.value.usage[zai])
     }
 
     @Test

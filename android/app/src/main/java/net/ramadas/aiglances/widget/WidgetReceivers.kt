@@ -61,7 +61,7 @@ class RefreshReceiver : BroadcastReceiver() {
             val providers = state.widgets[id]?.providers?.filter { it in state.accounts }.orEmpty()
             if (providers.isEmpty()) return@launch
             app.updater.update(state, listOf(id), refreshing = true)
-            app.jobs.refreshNow(providers, force = true)
+            app.refreshNow(providers, force = true)
         }
     }
 }
