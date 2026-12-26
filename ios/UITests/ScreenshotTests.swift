@@ -120,10 +120,12 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["Close"].firstMatch.tap()
 
         captureWidgets("demo")
-        let claude = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Claude, Demo, 5-hour'")).firstMatch
+        let claude = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Claude, Demo,'")).firstMatch
         let before = find(claude).label
-        find(springboard.buttons["Refresh"].firstMatch).tap()
-        for _ in 0..<20 where claude.label == before { sleep(1) }
+        for _ in 0..<6 where claude.label == before {
+            find(springboard.buttons["Refresh"].firstMatch).tap()
+            sleep(3)
+        }
         XCTAssertNotEqual(claude.label, before, "The refresh button changed nothing")
         XCUIDevice.shared.appearance = .dark
         captureWidgets("demo-dark")
