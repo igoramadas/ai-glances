@@ -53,6 +53,12 @@ final class ScreenshotTests: XCTestCase {
         copilot.tap()
         find(app.buttons["Replace key"])
         save("app-copilot")
+        app.buttons["Close"].firstMatch.tap()
+        let privacy = app.links["Privacy policy"]
+        for _ in 0..<8 where !(privacy.exists && privacy.isHittable) { app.swipeUp() }
+        find(privacy)
+        find(app.links["Source code"])
+        save("app-about")
     }
 
     func testWidgets() {
