@@ -200,6 +200,29 @@ struct FormatsTests {
 }
 
 struct WidgetPaletteTests {
+    @Test func widgetAppearanceDefaultsKeepLogosAndOnlyGlassRims() {
+        for kind in [WidgetKind.square, .bar, .list] {
+            var config = WidgetConfig(kind: kind)
+            #expect(config.avatarStyle == .logo)
+            #expect(config.borderStyle == .standard)
+            #expect(!config.showsGlassRim)
+            config.theme = .glass
+            #expect(config.showsGlassRim)
+            for border in [BorderStyle.black, .none] {
+                config.borderStyle = border
+                #expect(!config.showsGlassRim)
+            }
+        }
+    }
+
+    @Test func avatarStyleUsesLogosOnlyWhenRequestedAndAvailable() {
+        var info = ProviderInfo[.claude]
+        #expect(info.avatarLogo(.logo) == "provider_claude")
+        #expect(info.avatarLogo(.initials) == nil)
+        info.logo = nil
+        #expect(info.avatarLogo(.logo) == nil)
+    }
+
     /// 4.5:1 is the accessibility minimum for normal text, 3:1 for large text and shapes.
     @Test func everyCombinationIsReadable() {
         let backgrounds: [Int?] = [nil] + WidgetBackground.allCases.compactMap(\.rgb)
@@ -216,6 +239,36 @@ struct WidgetPaletteTests {
                             #expect(palette.text.contrast(on: fill) >= 4.5, name)
                             #expect(palette.textSecondary.contrast(on: fill) >= 4.5, name)
                             for color in [palette.accent, palette.high, palette.critical] { #expect(color.contrast(on: fill) >= 3, name) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// 3:1 for a bar or a pie, and 4.5:1 for the number of a Square, which is text.
+    @Test func everyProviderColorIsReadable() {
+        let backgrounds = WidgetBackground.allCases.compactMap(\.rgb)
+        // The colors people can choose are the backgrounds too, so each one also meets itself.
+        let chosen = ProviderInfo.all.map { ($0.id, $0.defaultColor) } + (backgrounds + [0x000000]).map { (ProviderId.claude, $0) }
+        for theme in WidgetTheme.allCases {
+            for background in [nil] + backgrounds {
+                for transparency in stride(from: 0, through: 100, by: 10) {
+                    for dark in [false, true] {
+                        for (style, minimum) in [(SquareStyle.pie, 3.0), (.number, 4.5)] {
+                            let config = WidgetConfig(
+                                kind: .square, style: style, theme: theme, background: background, transparency: transparency,
+                                barColorMode: .provider
+                            )
+                            for (id, rgb) in chosen {
+                                let palette = WidgetPalette(config, dark: dark, providerColors: [id: rgb])
+                                let top = RGB.white.opacity(palette.sheen).over(palette.fill)
+                                let color = palette.barColor(68, provider: id)
+                                let contrast = min(color.contrast(on: palette.fill), color.contrast(on: top))
+                                let name: Comment = "\(id) \(String(rgb, radix: 16)) on \(theme) \(String(background ?? -1, radix: 16)) \(transparency)% dark \(dark) \(style)"
+                                #expect(contrast >= minimum, name)
+                                #expect(color == RGB(rgb) || color == palette.text, name)
+                            }
                         }
                     }
                 }

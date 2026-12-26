@@ -50,6 +50,10 @@ struct WidgetBackgroundView: View {
                     ],
                     startPoint: .top, endPoint: .bottom
                 )
+            }
+            if config.borderStyle == .black {
+                ContainerRelativeShape().strokeBorder(.black, lineWidth: 1.25)
+            } else if config.showsGlassRim {
                 ContainerRelativeShape().strokeBorder(
                     LinearGradient(
                         stops: [
@@ -84,7 +88,7 @@ private struct SquareView: View {
         VStack(alignment: .leading, spacing: 6) {
             if header {
                 HStack(spacing: 6) {
-                    ProviderName(item: item, palette: palette)
+                    ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
                     Spacer(minLength: 0)
                     RefreshButton(content: [item], palette: palette)
                 }
@@ -166,7 +170,7 @@ private struct BarView: View {
     private func limits(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                ProviderName(item: item, palette: palette)
+                ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
                 Spacer(minLength: 0)
                 StatusLine(item: item, palette: palette, formats: formats)
                 RefreshButton(content: [item], palette: palette)
@@ -182,7 +186,7 @@ private struct BarView: View {
     private var single: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                ProviderName(item: item, palette: palette)
+                ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
                 Spacer(minLength: 0)
                 RefreshButton(content: [item], palette: palette)
             }
@@ -256,7 +260,7 @@ private struct CompactMeterLine: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ProviderAvatar(info: ProviderInfo[item.provider], palette: palette)
+            ProviderAvatar(info: ProviderInfo[item.provider], palette: palette, style: config.avatarStyle)
             if let percent = item.main?.percent {
                 UsageBar(percent: percent, palette: palette, height: 6, color: palette.barColor(percent, provider: item.provider))
                     .frame(minWidth: 44)
@@ -299,7 +303,7 @@ private struct MeterLine: View {
         VStack(spacing: 4) {
             HStack(spacing: 6) {
                 if named {
-                    ProviderName(item: item, palette: palette).layoutPriority(1)
+                    ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle).layoutPriority(1)
                 } else {
                     Text(meter.map(formats.label) ?? "").fontWeight(.medium).foregroundStyle(palette.text.color).layoutPriority(1)
                 }
@@ -351,10 +355,11 @@ private struct StatusLine: View {
 private struct ProviderAvatar: View {
     var info: ProviderInfo
     var palette: WidgetPalette
+    var style: AvatarStyle
 
     var body: some View {
         Group {
-            if let logo = info.logo {
+            if let logo = info.avatarLogo(style) {
                 Image(logo).renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
             } else {
                 Text(info.monogram).font(.system(size: 10, weight: .bold))
@@ -370,13 +375,14 @@ private struct ProviderAvatar: View {
 private struct ProviderName: View {
     var item: ProviderContent
     var palette: WidgetPalette
+    var avatarStyle: AvatarStyle
 
     var body: some View {
         let info = ProviderInfo[item.provider]
         // Give the full name priority on narrow widgets.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
-                ProviderAvatar(info: info, palette: palette)
+                ProviderAvatar(info: info, palette: palette, style: avatarStyle)
                 name(info)
             }
             name(info)
