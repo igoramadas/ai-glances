@@ -22,6 +22,7 @@ struct SettingsView: View {
                         group("Only through the server", rest(false))
                         widgets
                     }
+                    about
                 }
             }
             // Keeps lines readable on an iPad.
@@ -156,6 +157,24 @@ struct SettingsView: View {
                         model.sheet = .provider(info.id)
                     }
                 }
+            }
+        }
+    }
+
+    private static let privacy = URL(string: "https://github.com/igoramadas/ai-glances/blob/master/PRIVACY.md")!
+    private static let source = URL(string: "https://github.com/igoramadas/ai-glances")!
+
+    private var about: some View {
+        Section {
+            Link("Privacy policy", destination: Self.privacy)
+                .accessibilityHint("Opens in browser")
+            Link("Source code", destination: Self.source)
+                .accessibilityHint("Opens in browser")
+        } header: {
+            Text("About")
+        } footer: {
+            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                Text("Version \(version)")
             }
         }
     }
