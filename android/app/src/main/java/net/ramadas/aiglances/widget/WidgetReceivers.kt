@@ -11,6 +11,7 @@ import android.util.SizeF
 import android.widget.RemoteViews
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import net.ramadas.aiglances.App
 import net.ramadas.aiglances.data.WidgetConfig
@@ -20,12 +21,11 @@ import net.ramadas.aiglances.data.WidgetKind
 private fun BroadcastReceiver.launch(context: Context, block: suspend (App) -> Unit) {
     val app = context.applicationContext as App
     val pending = goAsync()
+    val work = app.scope.launch { block(app) }
     app.scope.launch {
-        try {
-            block(app)
-        } finally {
-            pending.finish()
-        }
+        // Android gives a receiver 10 seconds. What takes longer goes on without it.
+        withTimeoutOrNull(8_000) { work.join() }
+        pending.finish()
     }
 }
 
@@ -61,7 +61,7 @@ class RefreshReceiver : BroadcastReceiver() {
             val providers = state.widgets[id]?.providers?.filter { it in state.accounts }.orEmpty()
             if (providers.isEmpty()) return@launch
             app.updater.update(state, listOf(id), refreshing = true)
-            app.jobs.refreshNow(providers, force = true)
+            app.refreshNow(providers, force = true)
         }
     }
 }

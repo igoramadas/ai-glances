@@ -39,7 +39,7 @@ class UsageRepository(
     private val credentials: CredentialStore,
     private val http: Http,
     private val scope: CoroutineScope,
-    private val isOnline: () -> Boolean,
+    private val isOnline: suspend () -> Boolean,
     private val now: () -> Long = System::currentTimeMillis,
     private val adapter: (ProviderId) -> UsageAdapter? = { Providers[it].adapter },
 ) {

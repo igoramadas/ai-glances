@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import net.ramadas.aiglances.data.AppState
 import net.ramadas.aiglances.data.CredentialStore
 import net.ramadas.aiglances.data.KeystoreCredentialStore
@@ -25,7 +26,7 @@ class App : Application() {
     val credentials: CredentialStore by lazy { KeystoreCredentialStore(this) }
     val jobs by lazy { RefreshJobs(this) }
     val updater by lazy { WidgetUpdater(this) }
-    val usage by lazy { UsageRepository(store, credentials, createHttp(this), scope, isOnline = { jobs.isOnline }) }
+    val usage by lazy { UsageRepository(store, credentials, createHttp(this), scope, isOnline = jobs::awaitOnline) }
 
     /** Refreshes [ids] and redraws every widget that shows them. */
     suspend fun refresh(ids: Collection<ProviderId>, force: Boolean = false) {
@@ -38,8 +39,16 @@ class App : Application() {
         updater.update(state, state.widgets.filterValues { all || it.providers.any(ids::contains) }.keys)
         if (state.accounts.keys != before.accounts.keys) jobs.update(state)
         if (ids.any { state.usage[it]?.error == UsageError.OFFLINE } && state.widgets.isNotEmpty()) {
-            jobs.refreshWhenOnline()
+            jobs.refreshWhenOnline(force)
         }
+    }
+
+    /**
+     * Refreshes [ids] as soon as possible, and returns once that runs. Only a job gets past what Android blocks in the
+     * background. Without any connection there is nothing to wait for: the widgets say so at once.
+     */
+    suspend fun refreshNow(ids: Collection<ProviderId>, force: Boolean = false) {
+        if (!jobs.hasNetwork || !jobs.refreshNow(ids, force)) refresh(ids, force)
     }
 
     /** Refreshes everything that is connected. With [force], the server reads its providers again instead of using its cache. */
@@ -89,7 +98,7 @@ class App : Application() {
         jobs.update(state)
         // A provider no widget showed until now may not have been refreshed for a long time.
         val due = RefreshPolicy.due(state, jobs.isBatterySaver, System.currentTimeMillis()).intersect(config.providers.toSet())
-        if (due.isNotEmpty()) jobs.refreshNow(due)
+        if (due.isNotEmpty()) scope.launch { refreshNow(due) }
     }
 
     suspend fun removeWidgets(ids: Collection<Int>) {
