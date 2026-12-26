@@ -54,10 +54,10 @@ final class ScreenshotTests: XCTestCase {
         find(app.buttons["Replace key"])
         save("app-copilot")
         app.buttons["Close"].firstMatch.tap()
-        let privacy = app.links["Privacy policy"]
+        let privacy = app.buttons["Privacy policy"]
         for _ in 0..<8 where !(privacy.exists && privacy.isHittable) { app.swipeUp() }
         find(privacy)
-        find(app.links["Source code"])
+        find(app.buttons["Source code"])
         save("app-about")
     }
 
