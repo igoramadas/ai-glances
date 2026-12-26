@@ -120,17 +120,20 @@ export function parseConfig(root: unknown, env: Env = {}): Config {
   }
 }
 
-/** `{ "key": "…" }` or `{ "command": "/path" }`. False turns a provider off. */
+/** `{ "key": "…" }` or `{ "command": "/path" }`, or both for one that can be read either way. False turns a provider off. */
 function parseProvider(id: ProviderId, value: unknown, env: Env): ProviderSettings {
   const settings = typeof value === "boolean" ? {} : (value ?? {})
   if (!isObject(settings)) throw new ConfigError(`"providers.${id}" must be an object, true or false`)
-  const { command } = PROVIDERS[id]
-  const known = command ? ["command"] : id === "copilot" ? ["key", "monthlyAllowance"] : ["key"]
+  const provider = PROVIDERS[id]
+  const takesKey = provider.command === null || provider.readKey !== undefined
+  const known = [
+    ...(provider.command !== null ? ["command"] : []), ...(takesKey ? ["key"] : []), ...(id === "copilot" ? ["monthlyAllowance"] : []),
+  ]
   onlyKnown(settings, known, `providers.${id}.`)
   if (settings.command != null && (typeof settings.command !== "string" || !isAbsolute(settings.command))) {
     throw new ConfigError(`"providers.${id}.command" must be an absolute path`)
   }
-  const key = (!command && env[`AIGLANCES_KEY_${id.toUpperCase().replaceAll("-", "_")}`]) || settings.key
+  const key = (takesKey && env[`AIGLANCES_KEY_${id.toUpperCase().replaceAll("-", "_")}`]) || settings.key
   if (key != null && typeof key !== "string") throw new ConfigError(`"providers.${id}.key" must be a text`)
   return {
     enabled: value !== false,
