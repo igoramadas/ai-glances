@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import net.ramadas.aiglances.data.BarColorMode
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
 import net.ramadas.aiglances.providers.Providers
@@ -60,5 +61,35 @@ class WidgetPaletteTest {
             providerColors = mapOf(provider to 0x123456),
         )
         assertEquals(edited, Json.decodeFromString<WidgetConfig>(Json.encodeToString(edited)))
+    }
+
+    @Test
+    fun `matching provider colors fall back to readable text`() {
+        val options = WidgetConfig(
+            kind = WidgetKind.SQUARE,
+            style = SquareStyle.NUMBER,
+            background = 0x000000,
+            barColorMode = BarColorMode.PROVIDER,
+            providerColors = mapOf(provider to 0x000000, ProviderId.CHATGPT to 0xFFFF00),
+        )
+        val colors = WidgetPalette.of(options)
+        assertEquals(WidgetColor.Fixed(0xFFFFFFFF.toInt()), colors.barColor(68.0, provider, options))
+        assertEquals(WidgetColor.Fixed(0xFFFFFF00.toInt()), colors.barColor(68.0, ProviderId.CHATGPT, options))
+    }
+
+    @Test
+    fun `square numbers require more contrast than the pie`() {
+        val options = config.copy(
+            kind = WidgetKind.SQUARE,
+            background = 0x000000,
+            barColorMode = BarColorMode.PROVIDER,
+            providerColors = mapOf(provider to 0x666666),
+        )
+        val colors = WidgetPalette.of(options)
+        assertEquals(WidgetColor.Fixed(0xFF666666.toInt()), colors.barColor(68.0, provider, options))
+        assertEquals(
+            WidgetColor.Fixed(0xFFFFFFFF.toInt()),
+            colors.barColor(68.0, provider, options.copy(style = SquareStyle.NUMBER)),
+        )
     }
 }

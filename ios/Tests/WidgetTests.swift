@@ -239,6 +239,23 @@ struct WidgetPaletteTests {
         let saved = try JSONEncoder().encode(state)
         #expect(try JSONDecoder().decode(AppState.self, from: saved) == state)
     }
+
+    @Test func matchingProviderColorFallsBackToReadableText() {
+        let config = WidgetConfig(kind: .square, style: .number, background: 0x000000, barColorMode: .provider)
+        let palette = WidgetPalette(config, dark: true, providerColors: [.claude: 0x000000, .chatgpt: 0xFFFF00])
+        let resolved = palette.barColor(68, provider: .claude)
+        #expect(resolved == palette.text)
+        #expect(resolved.contrast(on: palette.fill) >= 4.5)
+        #expect(palette.barColor(68, provider: .chatgpt) == RGB(0xFFFF00))
+    }
+
+    @Test func squareNumbersRequireMoreContrastThanThePie() {
+        let providerColors: [ProviderId: Int] = [.claude: 0x666666]
+        let pie = WidgetConfig(kind: .square, style: .pie, background: 0x000000, barColorMode: .provider)
+        let number = WidgetConfig(kind: .square, style: .number, background: 0x000000, barColorMode: .provider)
+        #expect(WidgetPalette(pie, dark: true, providerColors: providerColors).barColor(68, provider: .claude) == RGB(0x666666))
+        #expect(WidgetPalette(number, dark: true, providerColors: providerColors).barColor(68, provider: .claude) == .white)
+    }
 }
 
 struct AppLinkTests {
