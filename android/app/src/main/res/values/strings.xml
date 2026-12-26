@@ -175,6 +175,12 @@
     <string name="wallpaper_dark">Dark wallpaper</string>
     <string name="setting_provider">Provider</string>
     <string name="setting_providers">Providers</string>
+    <string name="order_hint">Drag to change the order. When the widget is too small for all, the first ones show.</string>
+    <string name="order_position">%1$d of %2$d</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="add_named">Add %1$s</string>
+    <string name="remove_named">Remove %1$s</string>
     <string name="setting_limit">Limit to show</string>
     <string name="limit_auto">Closest to running out</string>
     <string name="setting_style">Style</string>

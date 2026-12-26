@@ -2,6 +2,7 @@ package net.ramadas.aiglances.ui
 
 import android.util.SizeF
 import android.widget.FrameLayout
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -71,6 +73,7 @@ import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BarColorMode
 import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
+import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.UsageWindow
 import net.ramadas.aiglances.data.WidgetConfig
@@ -182,8 +185,9 @@ private fun Settings(
     onConnect: () -> Unit,
     modifier: Modifier,
 ) {
+    val scroll = rememberScrollState()
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+        modifier.verticalScroll(scroll).padding(horizontal = 24.dp).padding(bottom = 24.dp),
     ) {
         if (state.accounts.isEmpty() && config.providers.isEmpty()) {
             Text(
@@ -194,7 +198,7 @@ private fun Settings(
             Button(onConnect) { Text(stringResource(R.string.editor_connect)) }
             return@Column
         }
-        ProviderSetting(state, config, onChange)
+        ProviderSetting(state, config, scroll, onChange)
         Setting(R.string.setting_avatar) {
             Segments(
                 listOf(AvatarStyle.LOGO to R.string.avatar_logo, AvatarStyle.INITIALS to R.string.avatar_initials),
@@ -289,18 +293,38 @@ private fun <T> Segments(options: List<Pair<T, Int>>, selected: T, onSelect: (T)
 }
 
 @Composable
-private fun ProviderSetting(state: AppState, config: WidgetConfig, onChange: (WidgetConfig) -> Unit) {
-    val several = config.kind == WidgetKind.LIST
+private fun ProviderSetting(state: AppState, config: WidgetConfig, scroll: ScrollState, onChange: (WidgetConfig) -> Unit) {
     // A provider that was disconnected stays listed, so that it can be taken out.
     val options = Providers.all.filter { it.id in state.accounts || it.id in config.providers }.map { it.id to it.name }
-    Setting(if (several) R.string.setting_providers else R.string.setting_provider) {
-        Chips(options, { it in config.providers }) { id ->
-            val providers = when {
-                !several -> listOf(id)
-                id in config.providers -> config.providers - id
-                else -> config.providers + id
-            }
-            onChange(config.copy(providers = providers))
+    if (config.kind != WidgetKind.LIST) {
+        Setting(R.string.setting_provider) {
+            Chips(options, { it in config.providers }) { onChange(config.copy(providers = listOf(it))) }
+        }
+        return
+    }
+    Setting(R.string.setting_providers) {
+        ProviderOrder(
+            config.providers,
+            scroll,
+            onMove = { id, index -> onChange(config.move(id, index)) },
+            onRemove = { onChange(config.toggle(it)) },
+        )
+        AddChips(options.filter { it.first !in config.providers }) { onChange(config.toggle(it)) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddChips(options: List<Pair<ProviderId, String>>, onAdd: (ProviderId) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (id, name) ->
+            val label = stringResource(R.string.add_named, name)
+            AssistChip(
+                onClick = { onAdd(id) },
+                label = { Text(name) },
+                modifier = Modifier.semantics { contentDescription = label },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp)) },
+            )
         }
     }
 }
