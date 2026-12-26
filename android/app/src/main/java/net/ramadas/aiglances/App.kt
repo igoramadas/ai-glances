@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import net.ramadas.aiglances.data.AppState
 import net.ramadas.aiglances.data.CredentialStore
 import net.ramadas.aiglances.data.KeystoreCredentialStore
@@ -97,7 +98,7 @@ class App : Application() {
         jobs.update(state)
         // A provider no widget showed until now may not have been refreshed for a long time.
         val due = RefreshPolicy.due(state, jobs.isBatterySaver, System.currentTimeMillis()).intersect(config.providers.toSet())
-        if (due.isNotEmpty()) refreshNow(due)
+        if (due.isNotEmpty()) scope.launch { refreshNow(due) }
     }
 
     suspend fun removeWidgets(ids: Collection<Int>) {

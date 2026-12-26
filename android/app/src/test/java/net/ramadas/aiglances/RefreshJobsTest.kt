@@ -113,6 +113,18 @@ class RefreshJobsTest {
     }
 
     @Test
+    fun `two taps in a row share one job`() = runBlocking {
+        val calls = List(2) { async(Dispatchers.Default) { app.jobs.refreshNow(zai, force = true) } }
+        val job = waitForTapped()
+        delay(200)
+        app.jobs.onStarted(job.id)
+        assertEquals(listOf(true, true), withTimeout(1_000) { calls.map { it.await() } })
+        val late = List(2) { async(Dispatchers.Default) { app.jobs.refreshNow(zai, force = true) } }
+        assertEquals(listOf(false, false), late.map { it.await() })
+        assertNull(tapped)
+    }
+
+    @Test
     fun `a forced catch-up replaces a plain one, not the other way round`() {
         app.jobs.refreshWhenOnline()
         assertEquals(false, whenOnline?.isForced)

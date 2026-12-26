@@ -41,7 +41,7 @@ class RefreshJobs(private val context: Context) {
     val hasNetwork: Boolean get() = connectivity.activeNetworkInfo != null
 
     /** Jobs for a tap that haven't started yet. */
-    private val waiting = ConcurrentHashMap<Int, CompletableDeferred<Unit>>()
+    private val waiting = ConcurrentHashMap<Int, CompletableDeferred<Boolean>>()
 
     /**
      * Like [isOnline], but gives Android a moment to let this app on the network. It is blocked in the background, and a
@@ -90,17 +90,20 @@ class RefreshJobs(private val context: Context) {
         }
         // One job per set of providers, so a second tap elsewhere doesn't replace the first.
         val id = NOW + 2 * ids.sumOf { 1 shl it.ordinal } + if (force) 1 else 0
-        // A second tap before the first one's job started waits for the same.
-        val started = waiting.computeIfAbsent(id) { CompletableDeferred() }
+        val started = CompletableDeferred<Boolean>()
+        // A second tap before the first one's job started waits for the same job.
+        waiting.putIfAbsent(id, started)?.let { return it.await() }
         scheduleOnline(id, extras, expedited = true)
-        if (withTimeoutOrNull(START_TIMEOUT) { started.await() } != null) return true
-        waiting.remove(id, started)
+        withTimeoutOrNull(START_TIMEOUT) { started.await() }
+        // Not there anymore when it did start.
+        if (!waiting.remove(id, started)) return true
         scheduler.cancel(id)
+        started.complete(false)
         return false
     }
 
     fun onStarted(id: Int) {
-        waiting.remove(id)?.complete(Unit)
+        waiting.remove(id)?.complete(true)
     }
 
     /** Catches up once there is a connection again, instead of trying in vain until then. With [force], in place of a tap. */
