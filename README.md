@@ -97,7 +97,7 @@ adb shell am start -n net.ramadas.aiglances/.DemoActivity --es url http://10.0.2
 
 ### Screenshots
 
-`./gradlew :app:connectedDebugAndroidTest` drives the demo on a device or emulator, places every widget on the home screen and saves screenshots. [`android-screenshots.sh`](.github/scripts/android-screenshots.sh) also starts a companion server for it. On GitHub Actions it runs when this test changes, or when you start the "Android screenshots" workflow by hand.
+`./gradlew :app:connectedDebugAndroidTest` drives the demo on a device or emulator, places every widget on the home screen and saves screenshots. [`android-screenshots.sh`](.github/scripts/android-screenshots.sh) also starts a companion server for it. On GitHub Actions it only runs when you start the "Android screenshots" workflow by hand. Do that once for a pull request with visible changes, when its code is final. Other pull requests don't need it: their checks only compile this test.
 
 ## Add a provider
 
