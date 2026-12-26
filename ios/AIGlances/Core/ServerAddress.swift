@@ -33,6 +33,7 @@ struct SetupLink: Equatable {
 /// "http://" or "https://", a private address gets HTTP and the server's usual port, and any other one HTTPS.
 func serverUrl(_ typed: String) -> String? {
     var text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.lowercased() == DemoServer.address { return DemoServer.address }
     while text.hasSuffix("/") { text.removeLast() }
     if !text.contains("://") {
         guard let url = URLComponents(string: "https://\(text)", encodingInvalidCharacters: false), let host = url.host, !host.isEmpty

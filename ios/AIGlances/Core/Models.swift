@@ -88,7 +88,7 @@ struct Account: Codable, Equatable, Sendable {
     var fromServer = false
 }
 
-/// The connected companion server. Its token is in the `CredentialStore`.
+/// The connected companion server. Its token is in the `CredentialStore`. The demo is one too, without a token.
 struct Server: Codable, Equatable, Sendable {
     var url: String
     var connectedAt: Date
@@ -97,6 +97,15 @@ struct Server: Codable, Equatable, Sendable {
     var error: UsageError?
     /// Providers that aren't set up on the server, with its reason.
     var missing: [ProviderId: String] = [:]
+
+    var isDemo: Bool { url == DemoServer.address }
+}
+
+/// The real server and its last figures, kept for when the demo ends. Its token stays in the `CredentialStore`.
+struct PausedServer: Codable, Equatable, Sendable {
+    var server: Server
+    var accounts: [ProviderId: Account]
+    var usage: [ProviderId: UsageRecord]
 }
 
 /// Everything the app and its widgets remember, except keys. Widgets keep their own settings in the system.
@@ -105,15 +114,18 @@ struct AppState: Codable, Equatable, Sendable {
     var usage: [ProviderId: UsageRecord] = [:]
     var server: Server?
     var providerColors: [ProviderId: Int] = [:]
+    /// Only while the demo runs.
+    var paused: PausedServer?
 
     init(
         accounts: [ProviderId: Account] = [:], usage: [ProviderId: UsageRecord] = [:], server: Server? = nil,
-        providerColors: [ProviderId: Int] = [:]
+        providerColors: [ProviderId: Int] = [:], paused: PausedServer? = nil
     ) {
         self.accounts = accounts
         self.usage = usage
         self.server = server
         self.providerColors = providerColors
+        self.paused = paused
     }
 
     init(from decoder: any Decoder) throws {
@@ -122,7 +134,8 @@ struct AppState: Codable, Equatable, Sendable {
             accounts: try values.decode([ProviderId: Account].self, forKey: .accounts),
             usage: try values.decode([ProviderId: UsageRecord].self, forKey: .usage),
             server: try values.decodeIfPresent(Server.self, forKey: .server),
-            providerColors: try values.decodeIfPresent([ProviderId: Int].self, forKey: .providerColors) ?? [:]
+            providerColors: try values.decodeIfPresent([ProviderId: Int].self, forKey: .providerColors) ?? [:],
+            paused: try values.decodeIfPresent(PausedServer.self, forKey: .paused)
         )
     }
 

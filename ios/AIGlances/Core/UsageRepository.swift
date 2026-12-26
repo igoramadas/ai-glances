@@ -93,9 +93,14 @@ actor UsageRepository {
         }
     }
 
-    /// Checks the server at `url` and saves it only when it answers. Returns what went wrong, or nil.
+    /// Checks the server at `url` and saves it only when it answers. Returns what went wrong, or nil. The demo needs no
+    /// `token` and no connection.
     func connectServer(_ url: String, token: String) async throws -> UsageError? {
         let time = now()
+        if url == DemoServer.address {
+            try store.update { $0.startDemo(at: time) }
+            return nil
+        }
         let readings: [ProviderId: ServerReading]
         do {
             readings = try await CompanionServer.fetch(url, token: token, now: time, http: http)
@@ -103,23 +108,33 @@ actor UsageRepository {
             return failure.error
         }
         let server = Server(url: url, connectedAt: time)
-        if let old = try store.read().server, old.keyName != server.keyName { try credentials.remove(old.keyName) }
+        let state = try store.read()
+        for old in [state.server, state.paused?.server].compactMap({ $0 }) where !old.isDemo && old.keyName != server.keyName {
+            try credentials.remove(old.keyName)
+        }
         try credentials.set(server.keyName, token)
         try store.update {
+            // The demo's figures are no last figures of this server.
+            if $0.server?.isDemo == true { $0.removeServer() }
             $0.server = server
             $0.take(readings, at: time)
         }
         return nil
     }
 
+    /// Deletes the server's token. The demo has none: when it ends, the server from before is connected again.
     func disconnectServer() throws {
-        if let server = try store.read().server { try credentials.remove(server.keyName) }
+        if let server = try store.read().server, !server.isDemo { try credentials.remove(server.keyName) }
         try store.update { $0.removeServer() }
     }
 
     private func askServer() async throws {
         guard let server = try store.read().server else { return }
         let time = now()
+        if server.isDemo {
+            try store.update { if $0.server?.isDemo == true { $0.refreshDemo(at: time) } }
+            return
+        }
         let outcome: Result<[ProviderId: ServerReading], UsageFailure>
         if let token = try credentials.get(server.keyName) {
             do {

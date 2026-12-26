@@ -4,12 +4,14 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var margin: CGFloat?
+    @State private var problem: String?
 
     var body: some View {
         @Bindable var model = model
         NavigationStack {
             List {
                 if model.isLoaded {
+                    if model.state.server?.isDemo == true { demo }
                     // The server comes first until there is something for a widget to show.
                     if hasConnection {
                         widgets
@@ -57,6 +59,20 @@ struct SettingsView: View {
 
     private func rest(_ withKey: Bool) -> [ProviderInfo] {
         ProviderInfo.all.filter { model.state.accounts[$0.id] == nil && ($0.adapter != nil) == withKey }
+    }
+
+    /// Says at the top that nothing below is real, with the way out.
+    private var demo: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("You're in the demo", systemImage: "theatermasks.fill").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(Texts.demo + (model.state.accounts.values.contains { !$0.fromServer } ? " Only providers with your own key show real figures." : ""))
+                    .font(.subheadline)
+            }
+            Button("Leave demo") { Task { problem = await model.disconnectServer() } }.fontWeight(.semibold)
+            if let problem { ProblemText(problem) }
+        }
+        .listRowBackground(Color.accentColor.opacity(0.15))
     }
 
     private var widgets: some View {
@@ -110,8 +126,9 @@ struct SettingsView: View {
             let server = model.state.server
             let problem = server.flatMap { server in server.error?.serverProblem(server.url) }
             Row(
-                server.map { shortAddress($0.url) } ?? "Set up the server",
-                problem ?? server?.fetchedAt.map(Formats().updated) ?? "All your providers with one connection",
+                server.map { $0.isDemo ? Formats.demo : shortAddress($0.url) } ?? "Set up the server",
+                server?.isDemo == true ? server!.summary
+                    : problem ?? server?.fetchedAt.map(Formats().updated) ?? "All your providers with one connection",
                 isProblem: problem != nil
             ) {
                 Glyph(isActive: true) { Image(systemName: "server.rack").font(.subheadline) }
@@ -127,7 +144,8 @@ struct SettingsView: View {
                 let record = model.state.usage[info.id]
                 VStack(alignment: .leading, spacing: 12) {
                     let problem = problem(info.id, record)
-                    Row(info.name, problem ?? record?.fetchedAt.map(Formats().updated) ?? "", isProblem: problem != nil) {
+                    let updated = [model.state.isDemo(info.id) ? Formats.demo : nil, record?.fetchedAt.map(Formats().updated)].compactMap { $0 }
+                    Row(info.name, problem ?? updated.joined(separator: " · "), isProblem: problem != nil) {
                         Monogram(info: info)
                     } action: {
                         model.sheet = .provider(info.id)

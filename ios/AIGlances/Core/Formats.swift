@@ -24,6 +24,15 @@ struct Formats: Sendable {
         return window(meter.window)
     }
 
+    /// How widgets mark made-up figures.
+    static let demo = "Demo"
+
+    /// Ways to write `label` in the demo, from long to short. Outside the demo there is only one.
+    func labels(_ content: ProviderContent, _ meter: Meter) -> [String] {
+        guard content.isDemo else { return [label(meter)] }
+        return [label(meter), window(meter.window)].map { "\(Self.demo) · \($0)" } + [Self.demo]
+    }
+
     /// "68%", "$12.40" or "1,240 cr".
     func value(_ meter: Meter) -> String { meter.percent.map(percent) ?? meter.amount.map(amount) ?? "–" }
 
@@ -85,7 +94,7 @@ struct Formats: Sendable {
     /// What VoiceOver says about one limit of a provider.
     func spoken(_ content: ProviderContent, _ meter: Meter?) -> String {
         [
-            ProviderInfo[content.provider].name, meter.map(label), meter.map(value),
+            ProviderInfo[content.provider].name, content.isDemo ? Self.demo : nil, meter.map(label), meter.map(value),
             status(content) ?? meter.flatMap(reset),
         ].compactMap { $0 }.joined(separator: ", ")
     }

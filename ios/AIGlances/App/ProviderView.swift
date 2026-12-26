@@ -30,7 +30,7 @@ struct ProviderView: View {
         NavigationStack {
             Form {
                 Section {
-                    SheetHeader(title: info.name, subtitle: fromServer ? "From your server" : info.route.text) {
+                    SheetHeader(title: info.name, subtitle: model.state.isDemo(info.id) ? "Demo, made-up figures" : fromServer ? "From your server" : info.route.text) {
                         Monogram(info: info, isActive: account != nil || info.adapter != nil)
                     }
                     if let problem = record?.problem(server: fromServer ? server : nil) { ProblemText(problem) }
@@ -39,8 +39,8 @@ struct ProviderView: View {
                 Section {
                     // The notes of a provider with an adapter are about using a key on this device.
                     if info.adapter == nil || !fromServer || entersKey { Text(info.notes) }
-                    if account == nil, let reason = server?.missing[info.id] { Text("Your server says: \(reason)") }
-                    if server != nil && entersKey { Text("With a key here, this app asks \(info.name) directly instead of your server.") }
+                    if account == nil, let reason = server?.missing[info.id] { Text(server?.isDemo == true ? reason : "Your server says: \(reason)") }
+                    if server?.isDemo == false && entersKey { Text("With a key here, this app asks \(info.name) directly instead of your server.") }
                     if info.adapter == nil, let link = URL(string: info.link) { Link("Open the provider's page", destination: link) }
                 }
                 if entersKey { keyForm }

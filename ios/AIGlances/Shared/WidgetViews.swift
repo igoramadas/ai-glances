@@ -127,10 +127,11 @@ private struct SquareView: View {
     private func details(_ meter: Meter?, reset: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let status = formats.status(item) {
-                Text(status).foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+                Text(item.isDemo ? "\(Formats.demo) · \(status)" : status)
+                    .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
                     .lineLimit(2).minimumScaleFactor(0.8)
             } else if let meter {
-                Text(formats.label(meter)).foregroundStyle(palette.textSecondary.color).minimumScaleFactor(0.7)
+                label(meter).foregroundStyle(palette.textSecondary.color)
                 if reset, let long = formats.reset(meter) {
                     ViewThatFits(in: .horizontal) {
                         Text(long)
@@ -143,6 +144,14 @@ private struct SquareView: View {
             }
         }
         .font(.caption2)
+    }
+
+    @ViewBuilder private func label(_ meter: Meter) -> some View {
+        if item.isDemo {
+            ViewThatFits(in: .horizontal) { ForEach(formats.labels(item, meter), id: \.self) { Text($0) } }
+        } else {
+            Text(formats.label(meter)).minimumScaleFactor(0.7)
+        }
     }
 }
 
@@ -193,10 +202,16 @@ private struct BarView: View {
                         .minimumScaleFactor(0.6).invalidatableContent()
                     Spacer(minLength: 8)
                     if let status = formats.status(item) {
-                        Text(status).foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+                        Text(item.isDemo ? "\(Formats.demo) · \(status)" : status)
+                            .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
                     } else if let main = item.main {
-                        Text(([formats.label(main)] + (config.showReset ? [formats.reset(main)].compactMap { $0 } : [])).joined(separator: " · "))
-                            .foregroundStyle(palette.textSecondary.color)
+                        let labels = formats.labels(item, main)
+                        let reset = config.showReset ? formats.reset(main) : nil
+                        // Only the demo has more than one: its mark stays when there is little room.
+                        ViewThatFits(in: .horizontal) {
+                            ForEach([[labels[0], reset].compactMap { $0 }.joined(separator: " · ")] + labels.dropFirst(), id: \.self) { Text($0) }
+                        }
+                        .foregroundStyle(palette.textSecondary.color)
                     }
                 }
                 .font(.footnote)
@@ -244,7 +259,8 @@ private struct ListView: View {
     private func footer(hidden: Int) -> String {
         // The oldest reading, so that the time holds for every row.
         let updated = content.filter { $0.status == .ok }.compactMap(\.fetchedAt).min().map(formats.updated)
-        return [updated, hidden > 0 ? "\(hidden) more" : nil].compactMap { $0 }.joined(separator: " · ")
+        let demo = !content.contains(where: \.isDemo) ? nil : content.allSatisfy(\.isDemo) ? Formats.demo : "Partly demo"
+        return [demo, updated, hidden > 0 ? "\(hidden) more" : nil].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -340,7 +356,7 @@ private struct StatusLine: View {
     var formats: Formats
 
     var body: some View {
-        Text(formats.status(item) ?? item.fetchedAt.map(formats.updated) ?? "")
+        Text([item.isDemo ? Formats.demo : nil, formats.status(item) ?? item.fetchedAt.map(formats.updated)].compactMap { $0 }.joined(separator: " · "))
             .font(.caption2)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
