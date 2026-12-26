@@ -160,10 +160,11 @@ actor UsageRepository {
             try store.update { if $0.server?.isDemo == true { $0.refreshDemo(at: time) } }
             return
         }
-        let outcome: Result<[ProviderId: ServerReading], UsageFailure>
+        let outcome: Result<([ProviderId: ServerReading], Date?), UsageFailure>
         if let token = try credentials.get(server.keyName) {
             do {
-                outcome = .success(try await CompanionServer.fetch(server.url, token: token, now: time, http: http, force: force))
+                let readings = try await CompanionServer.fetch(server.url, token: token, now: time, http: http, force: force)
+                outcome = .success((readings, fetchedAt(token, readings)))
             } catch let failure as UsageFailure {
                 outcome = .failure(failure)
             }
@@ -174,7 +175,7 @@ actor UsageRepository {
             // The server was disconnected or replaced while this ran.
             guard $0.server?.connectedAt == server.connectedAt else { return }
             switch outcome {
-            case .success(let readings): $0.take(readings, at: time)
+            case .success(let (readings, fetched)): $0.take(readings, at: time, fetchedAt: fetched)
             case .failure(let failure): $0.failServer(failure.error, at: time)
             }
         }
