@@ -2,6 +2,7 @@ name: iOS
 
 # Mac runners are scarce and queue. So: one run per push, only when the app changes, and a newer push cancels the older run.
 # It runs on pushes and not on pull requests, because both together would build everything twice.
+# The test in UITests is compiled here, but only runs in the "iOS screenshots" workflow, which is started by hand.
 on:
   workflow_dispatch:
   push:
@@ -9,7 +10,6 @@ on:
     paths:
       - "ios/**"
       - "!ios/**.md"
-      - "!ios/UITests/**"
       - ".github/workflows/ios.yml"
 
 concurrency:
@@ -52,6 +52,13 @@ jobs:
             -derivedDataPath build -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
             -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- \
             | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: (var|unused|sending|capture)|Test|\*\*" || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+
+      # Reuses the app that the tests above were built with.
+      - name: Build the UI test without running it
+        run: |
+          xcodebuild build-for-testing -quiet -project AIGlances.xcodeproj -scheme AIGlancesScreenshots \
+            -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath build \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=-
 
       - name: Release build for devices, unsigned
         run: |
