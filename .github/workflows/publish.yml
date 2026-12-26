@@ -1,6 +1,7 @@
 name: Publish to Google Play
 
-# Every push to master that changes the Android app goes to open testing (the "beta" track).
+# Every push to master that changes the Android app goes to open testing (the "beta" track). Each published version
+# gets a tag and a GitHub Release with a signed APK.
 # To publish to another track, start the workflow by hand on master.
 on:
   push:
@@ -30,6 +31,9 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  TRACK: ${{ inputs.track || 'beta' }}
 
 jobs:
   gate:
@@ -78,8 +82,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       tag: ${{ steps.version.outputs.tag }}
-    env:
-      TRACK: ${{ inputs.track || 'beta' }}
+      apk: ${{ steps.apk.outputs.file }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -185,15 +188,49 @@ jobs:
         run: |
           code=$(cat android/app/build/intermediates/gpp/release/available-version-codes.txt)
           [[ "$code" =~ ^[0-9]+$ ]] || { echo "::error::Uploaded, but its versionCode is unknown, so it gets no tag"; exit 1; }
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "tag=android-v$NAME-$code" >> "$GITHUB_OUTPUT"
           echo "::notice::Published $NAME ($code) to $TRACK"
+
+      # The upload can't be undone, so a failure from here on must not stop the tag. The release job reports it.
+      # Without the Play account on purpose: with it, Play Publisher would raise versionCode once more.
+      - name: Build the signed APK
+        if: steps.guard.outputs.publish == 'true'
+        id: apk
+        continue-on-error: true
+        timeout-minutes: 15
+        working-directory: android
+        env:
+          AIGLANCES_SIGNING_STORE_FILE: ${{ runner.temp }}/play/upload.p12
+          AIGLANCES_SIGNING_STORE_PASSWORD: ${{ secrets.AIGLANCES_UPLOAD_STORE_PASSWORD }}
+          AIGLANCES_SIGNING_KEY_PASSWORD: ${{ secrets.AIGLANCES_UPLOAD_KEY_PASSWORD }}
+          NAME: ${{ steps.name.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          ./gradlew :app:assembleRelease "-Paiglances.versionCode=$CODE"
+          file="ai-glances-$NAME-$CODE.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$file"
+          ../.github/scripts/verify-apk.sh "$RUNNER_TEMP/$file" "$NAME" "$CODE"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
 
       - name: Remove the signing key and Play account
         if: always()
         run: rm -rf "$RUNNER_TEMP/play"
 
-  tag:
-    name: Tag the release
+      # Only this one file. Artifacts of a public repository can be downloaded by anyone.
+      - name: Hand the APK to the release job
+        if: steps.apk.outputs.file != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.file }}
+          path: ${{ runner.temp }}/${{ steps.apk.outputs.file }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  release:
+    name: Tag and GitHub Release
     needs: publish
     # Empty when the upload was skipped.
     if: needs.publish.outputs.tag != ''
@@ -203,11 +240,31 @@ jobs:
       contents: write
     steps:
       - name: Checkout
+        # Full history: the release notes start at the previous version's tag.
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Push the tag
         env:
           TAG: ${{ needs.publish.outputs.tag }}
+        run: .github/scripts/android-release.sh tag
+
+      - name: Require the APK
+        if: needs.publish.outputs.apk == ''
         run: |
-          git tag "$TAG"
-          git push origin "refs/tags/$TAG"
+          echo "::error::This version is on Google Play and tagged, but its APK could not be built, so it has no GitHub Release. See 'Build the signed APK' in the upload job. Starting this workflow by hand publishes again, with a new versionCode and an APK."
+          exit 1
+
+      - name: Download the APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.publish.outputs.apk }}
+          path: ${{ runner.temp }}/apk
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.publish.outputs.tag }}
+          APK: ${{ runner.temp }}/apk/${{ needs.publish.outputs.apk }}
+        run: .github/scripts/android-release.sh release
