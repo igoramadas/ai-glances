@@ -4,7 +4,7 @@ import { limit } from "../src/json.ts"
 import type { ApiReader } from "../src/providers/index.ts"
 import { readCapy } from "../src/providers/capy.ts"
 import { readCommandCode } from "../src/providers/command-code.ts"
-import { readCopilot } from "../src/providers/copilot.ts"
+import { readCopilotApi } from "../src/providers/copilot.ts"
 import { readDeepSeek } from "../src/providers/deepseek.ts"
 import { readDevin } from "../src/providers/devin.ts"
 import { readOpenCodeGo } from "../src/providers/opencode-go.ts"
@@ -138,10 +138,10 @@ test("copilot adds up this month's credits", async () => {
     { unitType: "ai-credits", grossQuantity: 100 }, { unitType: "AI-Credits", grossQuantity: 20.5 }, { unitType: "requests", grossQuantity: 9 },
   ]
   const { fetch, urls } = fakeFetch({ "/usage": { usageItems }, "/user": { login: "monalisa" } })
-  const [limit] = await readCopilot(fetch, { key: "secret", monthlyAllowance: null }, NOW)
+  const [limit] = await readCopilotApi(fetch, { key: "secret", monthlyAllowance: null }, NOW)
   assert.equal(urls[1], "https://api.github.com/users/monalisa/settings/billing/ai_credit/usage?year=2026&month=12")
   assert.deepEqual([limit?.usedPercent, limit?.amount?.value, limit?.resetsAt], [null, 120.5, "2027-01-01T00:00:00.000Z"])
-  const [withAllowance] = await read(readCopilot, { "/usage": { usageItems }, "/user": { login: "monalisa" } }, 482)
+  const [withAllowance] = await read(readCopilotApi, { "/usage": { usageItems }, "/user": { login: "monalisa" } }, 482)
   assert.equal(withAllowance?.usedPercent, 25)
 })
 

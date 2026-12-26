@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
@@ -8,6 +8,7 @@ import { limit } from "../src/json.ts"
 import { parseAntigravity, readAntigravity } from "../src/providers/antigravity.ts"
 import { parseChatGpt, readChatGpt } from "../src/providers/chatgpt.ts"
 import { parseClaude, readClaude } from "../src/providers/claude.ts"
+import { parseCopilot, readCopilot } from "../src/providers/copilot.ts"
 import { parseGrok, readGrok } from "../src/providers/grok.ts"
 import { parseMeta, readMeta } from "../src/providers/meta.ts"
 import { UsageError } from "../src/types.ts"
@@ -199,6 +200,57 @@ test("grok says why it has no answer", async () => {
   await assert.rejects(read({ code: 1, stderr: "Error: timeout" }, "grok-5"), failsWith("unavailable"))
 })
 
+// GitHub Copilot: the shape is from version 1.0.129 and the schema in github/copilot-sdk, with made-up figures
+
+const framed = (...messages: object[]) => messages.map((message) => {
+  const body = JSON.stringify({ jsonrpc: "2.0", ...message })
+  return `Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`
+}).join("")
+const quota = (values: object) => ({
+  isUnlimitedEntitlement: false, entitlementRequests: 1000, usedRequests: 250, remainingPercentage: 75, overage: 0,
+  overageEntitlement: 0, resetDate: "2027-01-01T00:00:00.000Z", tokenBasedBilling: true, ...values,
+})
+const unlimited = quota({ isUnlimitedEntitlement: true, entitlementRequests: 0, usedRequests: 0, remainingPercentage: 100, resetDate: undefined })
+const copilotAnswer = (quotaSnapshots: object) =>
+  framed({ id: 1, result: { authInfo: { type: "user", login: "zoë" } } }, { method: "notice", params: {} }, { id: 2, result: { quotaSnapshots } })
+const copilotError = (message: string, result: object = {}, code = -32603) => framed({ id: 2, error: { code, message } }, { id: 1, result })
+const NEW_YEAR = "2027-01-01T00:00:00.000Z"
+const credits = (usedPercent: number | null, value: number, scope: string | null = null) =>
+  limit("monthly", { usedPercent, amount: { value, unit: "credits", kind: "used" }, resetsAt: NEW_YEAR, scope })
+
+test("copilot reports the plan's credits, and leaves out what is unlimited or unknown", () => {
+  const plan = { chat: unlimited, completions: unlimited, premium_interactions: quota({}), new_quota: quota({ usedRequests: 900 }) }
+  assert.deepEqual(parseCopilot(copilotAnswer(plan)), [credits(25, 250)])
+  // Used up, with paid use on top, without and with a budget for it.
+  const exhausted = { usedRequests: 1000, remainingPercentage: 0, overage: 40 }
+  assert.deepEqual(parseCopilot(copilotAnswer({ premium_interactions: quota(exhausted) })), [credits(100, 1000), credits(null, 40, "Additional usage")])
+  assert.deepEqual(parseCopilot(copilotAnswer({ premium_interactions: quota({ ...exhausted, overageEntitlement: 200 }) }))[1], credits(20, 40, "Additional usage"))
+})
+
+test("copilot shows no credits where another unit is counted", () => {
+  const free = { chat: quota({ entitlementRequests: 50, usedRequests: 5, remainingPercentage: 90 }), premium_interactions: quota({ tokenBasedBilling: false }) }
+  assert.deepEqual(parseCopilot(copilotAnswer(free)), [used("monthly", 25, NEW_YEAR), used("monthly", 10, NEW_YEAR, "Chat")])
+})
+
+test("copilot without usable figures is an error, never zero", () => {
+  assert.throws(() => parseCopilot(copilotAnswer({})), failsWith("no_access"))
+  assert.throws(() => parseCopilot(copilotAnswer({ chat: unlimited, premium_interactions: unlimited })), failsWith("no_access"))
+  assert.throws(() => parseCopilot(copilotAnswer({ premium_interactions: quota({ entitlementRequests: 0, usedRequests: 0 }) })), failsWith("no_access"))
+  assert.throws(() => parseCopilot(copilotAnswer({ new_quota: quota({}) })), failsWith("unreadable"))
+  assert.throws(() => parseCopilot(copilotAnswer({ premium_interactions: quota({ remainingPercentage: null }) })), failsWith("unreadable"))
+  assert.throws(() => parseCopilot(framed({ id: 2, result: {} })), failsWith("unreadable"))
+  assert.throws(() => parseCopilot(""), failsWith("unavailable"))
+})
+
+test("copilot tells signed out from offline", () => {
+  const message = "Request account.getQuota failed with message: Not authenticated. Please authenticate first."
+  assert.throws(() => parseCopilot(copilotError(message)), failsWith("sign_in"))
+  assert.throws(() => parseCopilot(copilotError(message, { authErrors: ["Failed to fetch OAuth user login (401): Bad credentials"] })), failsWith("sign_in"))
+  assert.throws(() => parseCopilot(copilotError(message, { authErrors: ["Failed to fetch OAuth user login: network fetch failed"] })), failsWith("unavailable"))
+  assert.throws(() => parseCopilot(copilotError("Internal error")), failsWith("unavailable"))
+  assert.throws(() => parseCopilot(copilotError("Unhandled method account.getQuota", {}, -32601)), failsWith("outdated"))
+})
+
 test("a tool that doesn't know the command is never given it as a prompt", async () => {
   const { run, calls } = fakeRun({ "--help": { stdout: "Usage: muse [PROMPT]\nCommands:\n  exec  Run\nShows usage of nothing\n" } })
   await assert.rejects(readMeta(run, "old-muse"), failsWith("outdated"))
@@ -217,6 +269,24 @@ async function script(name: string, body: string): Promise<string> {
   await chmod(file, 0o700)
   return file
 }
+
+test("copilot is asked once, without a session, and ends by itself", async () => {
+  const run = createRun(folder, 5000)
+  const answer = join(folder, "copilot-answer")
+  await writeFile(answer, copilotAnswer({ premium_interactions: quota({}) }))
+  // Like the real one, it goes on until its input is closed.
+  const file = await script("copilot", `printf '%s\\n' "$@" > copilot-args; cat > copilot-input; cat "${answer}"`)
+  assert.deepEqual(await readCopilot(run, file), [credits(25, 250)])
+  const requests = (await readFile(join(folder, "copilot-input"), "utf8")).split(/Content-Length: \d+\r\n\r\n/).slice(1)
+  assert.deepEqual(requests.map((request) => JSON.parse(request).method), ["account.getCurrentAuth", "account.getQuota"])
+  const args = await readFile(join(folder, "copilot-args"), "utf8")
+  for (const arg of ["--headless", "--stdio", "--no-auto-update", "--disable-client-telemetry"]) assert.ok(args.split("\n").includes(arg), arg)
+
+  const old = await script("old-copilot", `echo "error: unknown option '--headless'" >&2; exit 1`)
+  await assert.rejects(readCopilot(run, old), failsWith("outdated"))
+  await assert.rejects(readCopilot(run, await script("odd-copilot", "echo Welcome")), failsWith("unreadable"))
+  await assert.rejects(readCopilot(createRun(folder, 200), await script("slow-copilot", "sleep 30 & wait")), failsWith("unavailable"))
+})
 
 test("arguments reach a command as they are, without a shell", async () => {
   const file = await script("args", 'printf "%s|" "$@"; pwd')

@@ -6,7 +6,7 @@ import { readCapy } from "./capy.ts"
 import { readChatGpt } from "./chatgpt.ts"
 import { readClaude } from "./claude.ts"
 import { readCommandCode } from "./command-code.ts"
-import { readCopilot } from "./copilot.ts"
+import { readCopilot, readCopilotApi } from "./copilot.ts"
 import { readDeepSeek } from "./deepseek.ts"
 import { readDevin } from "./devin.ts"
 import { readGrok } from "./grok.ts"
@@ -24,14 +24,18 @@ export interface ApiSettings {
 export type CommandReader = (run: Run, file: string) => Promise<Limit[]>
 export type ApiReader = (fetch: Fetch, settings: ApiSettings, now: Date) => Promise<Limit[]>
 
-export type Provider = { name: string } & ({ command: string; read: CommandReader } | { command: null; read: ApiReader })
+/** With [readKey], a key in the settings is used instead of the command. */
+export type Provider = { name: string } & (
+  | { command: string; read: CommandReader; readKey?: ApiReader }
+  | { command: null; read: ApiReader }
+)
 
 export const PROVIDERS: Record<ProviderId, Provider> = {
   claude: { name: "Claude", command: "claude", read: readClaude },
   chatgpt: { name: "ChatGPT", command: "codex", read: readChatGpt },
   antigravity: { name: "Antigravity", command: "agy", read: readAntigravity },
   meta: { name: "Meta Muse Code", command: "muse", read: readMeta },
-  copilot: { name: "GitHub Copilot", command: null, read: readCopilot },
+  copilot: { name: "GitHub Copilot", command: "copilot", read: readCopilot, readKey: readCopilotApi },
   "opencode-go": { name: "OpenCode Go", command: null, read: readOpenCodeGo },
   "command-code": { name: "Command Code", command: null, read: readCommandCode },
   deepseek: { name: "DeepSeek", command: null, read: readDeepSeek },

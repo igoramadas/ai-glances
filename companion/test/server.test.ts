@@ -150,7 +150,7 @@ test("a slow provider doesn't hold up the answer", async () => {
 
 test("only what is set up is read", async () => {
   const config = parseConfig({ token: TOKEN, providers: {
-    claude: false, chatgpt: { command: "/no/such/codex" }, antigravity: false, meta: false, grok: false, deepseek: { key: "secret" }, zai: { key: " " },
+    claude: false, chatgpt: { command: "/no/such/codex" }, antigravity: false, meta: false, copilot: false, grok: false, deepseek: { key: "secret" }, zai: { key: " " },
   } })
   const { run, calls } = fakeRun({})
   const { fetch, urls } = fakeFetch({ balance: { balance_infos: [{ currency: "USD", total_balance: "1" }] } })
@@ -158,6 +158,19 @@ test("only what is set up is read", async () => {
   assert.deepEqual(providers.filter(({ error }) => error?.code !== "not_configured").map(({ id }) => id), ["deepseek"])
   assert.equal(calls.length, 0)
   assert.equal(urls.length, 1)
+})
+
+test("copilot is read with its command, or with a key when there is one", async () => {
+  const read = async (copilot: object) => {
+    const { run, calls } = fakeRun({})
+    const { fetch, urls } = fakeFetch({ "/usage": { usageItems: [] }, "/user": { login: "monalisa" } })
+    await createRead(parseConfig({ token: TOKEN, providers: { copilot } }), run, fetch)("copilot").catch(() => {})
+    return [calls.length, urls.length]
+  }
+  // Any program will do as the command, because nothing is really run.
+  const command = process.execPath
+  assert.deepEqual(await read({ command, key: "" }), [1, 0])
+  assert.deepEqual(await read({ command, key: "secret" }), [0, 2])
 })
 
 // HTTP

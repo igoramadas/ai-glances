@@ -19,13 +19,15 @@ export const createRead = (config: Config, run: Run, fetch: Fetch): Read => (id)
 
 async function readProvider(provider: Provider, settings: ProviderSettings, run: Run, fetch: Fetch): Promise<Limit[]> {
   if (!settings.enabled) throw new UsageError("not_configured", "Turned off on the server.")
+  const api = { key: settings.key ?? "", monthlyAllowance: settings.monthlyAllowance }
   if (provider.command !== null) {
+    if (api.key && provider.readKey) return provider.readKey(fetch, api, new Date())
     const file = await findCommand(settings.command ?? provider.command)
     if (!file) throw new UsageError("not_configured", `The "${provider.command}" command isn't installed on the server.`)
     return provider.read(run, file)
   }
-  if (!settings.key) throw new UsageError("not_configured", "There is no key for it on the server.")
-  return provider.read(fetch, { key: settings.key, monthlyAllowance: settings.monthlyAllowance }, new Date())
+  if (!api.key) throw new UsageError("not_configured", "There is no key for it on the server.")
+  return provider.read(fetch, api, new Date())
 }
 
 interface Entry {
