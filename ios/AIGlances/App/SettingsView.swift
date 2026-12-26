@@ -17,11 +17,11 @@ struct SettingsView: View {
                         widgets
                         server
                         connected
-                        group("Not connected", rest(false) + rest(true))
+                        group("Not connected", disconnected)
                     } else {
                         server
-                        group("Or use an API key", rest(true))
-                        group("Only through the server", rest(false))
+                        group("Or use an API key", disconnected.filter { $0.adapter != nil })
+                        group("Only through the server", disconnected.filter { $0.adapter == nil })
                         widgets
                     }
                     about
@@ -58,8 +58,12 @@ struct SettingsView: View {
 
     private var hasConnection: Bool { model.state.server != nil || !model.state.accounts.isEmpty }
 
-    private func rest(_ withKey: Bool) -> [ProviderInfo] {
-        ProviderInfo.all.filter { model.state.accounts[$0.id] == nil && ($0.adapter != nil) == withKey }
+    private var sortedProviders: [ProviderInfo] {
+        ProviderInfo.all.sorted { $0.name.caseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private var disconnected: [ProviderInfo] {
+        sortedProviders.filter { model.state.accounts[$0.id] == nil }
     }
 
     /// Says at the top that nothing below is real, with the way out.
@@ -141,7 +145,7 @@ struct SettingsView: View {
 
     private var connected: some View {
         Section("Connected") {
-            ForEach(ProviderInfo.all.filter { model.state.accounts[$0.id] != nil }) { info in
+            ForEach(sortedProviders.filter { model.state.accounts[$0.id] != nil }) { info in
                 let record = model.state.usage[info.id]
                 VStack(alignment: .leading, spacing: 12) {
                     let problem = problem(info.id, record)

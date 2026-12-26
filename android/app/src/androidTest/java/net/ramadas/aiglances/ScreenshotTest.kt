@@ -222,7 +222,7 @@ class ScreenshotTest {
         assertEquals(null, state.server)
         open(link(token!!))
         find(By.text("Connect")).click()
-        waitUntil("The server's providers didn't appear") { state.accounts.size == 10 }
+        waitUntil("The server's providers didn't appear") { state.accounts.size == 11 }
         assertEquals(true, state.accounts.values.all { it.fromServer })
 
         for (night in listOf(false, true)) {
@@ -277,7 +277,7 @@ class ScreenshotTest {
             saveSecure("demo-typed")
             find(By.text("Start demo")).click()
             find(By.text("You're in the demo"))
-            assertEquals(11, state.accounts.size)
+            assertEquals(12, state.accounts.size)
 
             for (night in listOf(false, true)) {
                 device.executeShellCommand("cmd uimode night " + if (night) "yes" else "no")

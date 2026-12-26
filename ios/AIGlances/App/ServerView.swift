@@ -38,7 +38,7 @@ struct ServerView: View {
                         else if !model.state.accounts.values.contains(where: \.fromServer) { Text("Connected, but no provider is set up there yet.") }
                         else if let time = server.fetchedAt { Text(Formats().updated(time)) }
                     } else {
-                        Text("A small program for the computer where you use your AI tools. It reads the usage of all your providers there, and this app asks only that computer.")
+                        Text("A small program for the computer where you use your AI tools. It reads the usage of all your providers there.")
                     }
                 }
                 // The demo has no address or token to change, and the server from before it is the one a new address replaces.
@@ -185,6 +185,11 @@ struct ServerView: View {
         guard !isBusy, isComplete else { return }
         guard let url else {
             problem = "This isn't an address. It looks like 192.168.1.20:8377 or https://server.example."
+            return
+        }
+        // Before anything is sent: what was typed may be a code without its beginning.
+        if isRelay, !isDemo, !Relay.isValid(token.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            problem = "That isn't a relay code. It starts with “relay_”, and “npm run relay” shows it in full."
             return
         }
         problem = nil

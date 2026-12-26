@@ -91,6 +91,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
     var checking by remember { mutableStateOf(false) }
     var addressFailed by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<UsageError?>(null) }
+    var codeFailed by remember { mutableStateOf(false) }
     var relay by remember { mutableStateOf(Relay.isCode(token) || address == Relay.URL) }
     val url = serverUrl(address)
     val isDemo = url == DEMO_ADDRESS
@@ -100,7 +101,9 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         if (checking || !isComplete) return
         addressFailed = url == null
         failure = null
-        if (url == null) return
+        // Before anything is sent: what was typed may be a code without its beginning.
+        codeFailed = relay && !isDemo && !Relay.isValid(token.trim())
+        if (url == null || codeFailed) return
         checking = true
         // The app's scope: leaving the sheet doesn't cut the connection halfway.
         app.scope.launch {
@@ -118,6 +121,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         address = link.url
         token = link.token
         relay = Relay.isCode(link.token)
+        codeFailed = false
     }
 
     if (link == null) {
@@ -132,6 +136,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
                         token = ""
                         addressFailed = false
                         failure = null
+                        codeFailed = false
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, 2),
                 ) { Text(stringResource(label)) }
@@ -168,9 +173,14 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         stringResource(if (relay) R.string.relay_code else R.string.server_token), token,
         { text ->
             val pasted = SetupLink.parse(text)
-            if (pasted != null) paste(pasted) else token = text
+            if (pasted != null) {
+                paste(pasted)
+            } else {
+                token = text
+                codeFailed = false
+            }
         },
-        failure?.let { stringResource(serverErrorText(it)) }, ::submit,
+        if (codeFailed) stringResource(R.string.relay_code_error) else failure?.let { stringResource(serverErrorText(it)) }, ::submit,
     )
     val notes = if (isDemo) listOfNotNull(
         server?.let { stringResource(R.string.demo_keeps_server, it.url) }, stringResource(R.string.demo_named_server),

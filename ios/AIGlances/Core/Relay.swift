@@ -16,6 +16,9 @@ enum Relay {
     /// Whether `token` is meant as a relay code, not as a server's token.
     static func isCode(_ token: String) -> Bool { token.hasPrefix(prefix) }
 
+    /// Whether `token` is a whole relay code.
+    static func isValid(_ token: String) -> Bool { secret(token) != nil }
+
     /// The server's JSON and how many seconds ago it was uploaded.
     static func fetch(_ url: String, code: String, http: any Http) async throws -> (JSONValue, Double) {
         guard let secret = secret(code) else { throw UsageFailure(error: .signIn) }

@@ -40,5 +40,7 @@ private let sealed = "LybxUt7ggf_RUR8k6JQMs1MpMqZxwvuCxZ1j8hCSMZBPc941_5mIzOk5fz
         #expect(await failure(relay(data: String(sealed.dropLast(4)) + "AAAA")) == .unreadable)
         #expect(await failure(relay(data: "AAAA")) == .unreadable)
         #expect(await failure(relay(), code: "relay_short") == .signIn)
+        #expect(Relay.isValid(code))
+        #expect(!Relay.isValid(String(code.dropFirst("relay_".count))))
     }
 }

@@ -48,5 +48,7 @@ class RelayTest {
         assertEquals(UsageError.UNREADABLE, failure(relay(data = SEALED.replaceRange(40, 41, "A"))))
         assertEquals(UsageError.UNREADABLE, failure(relay(data = "AAAA")))
         assertEquals(UsageError.SIGN_IN, failure(relay(), code = "relay_short"))
+        assertEquals(true, Relay.isValid(CODE))
+        assertEquals(false, Relay.isValid(CODE.removePrefix("relay_")))
     }
 }

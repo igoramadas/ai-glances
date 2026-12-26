@@ -75,8 +75,9 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val connected = Providers.all.filter { it.id in state.accounts }
-    val (own, serverOnly) = Providers.all.filter { it.id !in state.accounts }.partition { it.adapter != null }
+    val sorted = Providers.all.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    val (connected, disconnected) = sorted.partition { it.id in state.accounts }
+    val (own, serverOnly) = disconnected.partition { it.adapter != null }
     val widgets = state.widgets.entries.sortedBy { it.key }
 
     Scaffold(
@@ -155,7 +156,7 @@ fun SettingsScreen(
                 providerGroup(R.string.section_own_key, own, state, onOpenProvider)
                 providerGroup(R.string.section_server_only, serverOnly, state, onOpenProvider)
             } else {
-                providerGroup(R.string.section_more, serverOnly + own, state, onOpenProvider)
+                providerGroup(R.string.section_more, disconnected, state, onOpenProvider)
             }
             item { Centered { AboutFooter() } }
         }

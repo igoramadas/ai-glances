@@ -83,6 +83,8 @@ h3 { margin: 6px 0 8px; font-size: 22px; letter-spacing: -0.03em; }
 .panel p:not(.caption) { color: var(--dim); }
 pre { margin: 18px 0; padding: 16px; overflow-x: auto; border-radius: 4px; background: var(--panel-raised); font: 13px/1.8 "Geist Mono", ui-monospace, monospace; }
 
+p code { overflow-wrap: anywhere; font: 0.9em "Geist Mono", ui-monospace, monospace; }
+
 .flow .data { margin: 14px 0; padding: 10px 12px; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 4px; color: var(--paper); font: 13px "Geist Mono", ui-monospace, monospace; }
 .flow .relay { border-style: dashed; }
 .flow .relay .data { color: var(--quiet); }

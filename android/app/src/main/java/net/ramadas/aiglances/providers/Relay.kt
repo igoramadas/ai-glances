@@ -29,9 +29,12 @@ object Relay {
     /** Whether [token] is meant as a relay code, not as a server's token. */
     fun isCode(token: String) = token.startsWith(PREFIX)
 
+    /** Whether [token] is a whole relay code. */
+    fun isValid(token: String) = CODE.matches(token)
+
     /** The server's JSON and how many seconds ago it was uploaded. */
     suspend fun fetch(url: String, code: String, http: Http): Pair<JsonObject, Long> {
-        if (!CODE.matches(code)) throw UsageException(UsageError.SIGN_IN)
+        if (!isValid(code)) throw UsageException(UsageError.SIGN_IN)
         val secret = Base64.getUrlDecoder().decode(code.removePrefix(PREFIX))
         val answer = try {
             http.getJson("$url/v1/usage", Base64.getUrlEncoder().withoutPadding().encodeToString(derive(secret, "token")))

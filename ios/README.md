@@ -2,6 +2,8 @@
 
 The same three widgets and settings as the [Android app](../README.md), made with SwiftUI and WidgetKit. The app has no third-party dependencies. `swift test` on Linux or Windows downloads Apple's [swift-crypto](https://github.com/apple/swift-crypto) in place of CryptoKit.
 
+It supports the [same providers](../README.md#connect-your-providers), including OpenRouter (by API key or companion server) and Grok Build (by companion server).
+
 It needs iOS or iPadOS 26. That version brought Liquid Glass and the current widget looks, so the app needs no second design for older systems.
 
 ## What iOS does differently
@@ -10,6 +12,7 @@ It needs iOS or iPadOS 26. That version brought Liquid Glass and the current wid
 |---|---|---|
 | Add and edit widgets | In the app | iOS only lets you do this on the Home Screen: touch and hold the widget, then tap Edit Widget. The app shows a preview, the steps, and the widgets you have placed with their settings. |
 | Provider bar colors | Set per widget | Set a provider's color in its details in the app. Widgets with Bar Color set to Provider share that color. |
+| Provider logos | Monochrome or colored | Monochrome by default. Choose Logo Color in Edit Widget to use provider brand colors. |
 | Refresh | At the interval you choose | iOS decides the exact time, often every 15 to 60 minutes. The interval is the shortest time between two refreshes. The refresh button on a widget works right away. |
 | Transparency | Shows your wallpaper | iOS never shows the wallpaper behind a widget's own background, so a higher transparency only softens its color. |
 | Glass theme | Drawn by the app | Drawn by the app too. When you choose Clear or Tinted for your Home Screen, iOS replaces every widget's background with real Liquid Glass and picks the colors, in both themes. |

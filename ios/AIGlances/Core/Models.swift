@@ -2,7 +2,7 @@ import Foundation
 
 /// The AI services the app knows. The names are saved in the state file and in placed widgets, so never rename one.
 enum ProviderId: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
-    case claude, chatgpt, antigravity, meta, copilot, openCodeGo, commandCode, deepSeek, zai, devin, capy, grok
+    case claude, chatgpt, antigravity, meta, copilot, openCodeGo, commandCode, deepSeek, zai, devin, capy, grok, openrouter
 }
 
 /// From short to long, which is also the order in which limits are listed.
@@ -161,6 +161,8 @@ enum BorderStyle: String, CaseIterable, Sendable { case standard, black, none }
 
 enum AvatarStyle: String, CaseIterable, Sendable { case logo, initials }
 
+enum LogoColorMode: String, CaseIterable, Sendable { case monochrome, colored }
+
 /// The background colors to choose from. `automatic` is the theme's own, which follows dark mode.
 enum WidgetBackground: String, CaseIterable, Sendable {
     case automatic, white, black, slate, blue, teal, green, amber, rose
@@ -203,6 +205,7 @@ struct WidgetConfig: Equatable, Sendable {
     var barColorMode = BarColorMode.usage
     var borderStyle = BorderStyle.standard
     var avatarStyle = AvatarStyle.logo
+    var logoColorMode = LogoColorMode.monochrome
 
     var showsGlassRim: Bool { theme == .glass && borderStyle == .standard }
 

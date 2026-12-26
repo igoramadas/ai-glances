@@ -11,12 +11,13 @@ This page describes the Android app. The iOS app does the same; [its README](ios
 Each widget has its own theme (Material or Glass), background color, transparency, limit to show and refresh interval. The app is one screen where you connect your providers and add or edit widgets.
 
 Widget bars can change from green to yellow, orange and red as usage rises, or use one fixed color per provider. On Android, pick provider colors when editing the widget.
+Provider logos are monochrome by default, with a colored option for each widget.
 
 The landing page at `aiglances.ramadas.net` is the static folder [`website/`](website), with no build step.
 
 ## Connect your providers
 
-The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all twelve providers, and the app gets everything with one request.
+The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all thirteen providers, and the app gets everything with one request.
 
 ```bash
 cd companion
@@ -26,7 +27,7 @@ npm start
 
 No domain or VPN? Run `npm run relay` and choose "AI Glances relay" in the app. The computer encrypts the figures and uploads them to a [relay](relay/README.md) that can't read them. Uploading is off unless you turn it on.
 
-Without a computer that is always on, you can give the app an API key for seven of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
+Without a computer that is always on, you can give the app an API key for eight of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
 
 AI Glances shows only what a provider reports. It never estimates a percentage.
 
@@ -47,7 +48,8 @@ The server also shows the figures on a password-protected [homepage](companion/R
 | Z.ai | Yes | Yes, unofficial: the address its own usage plugin uses | 5-hour and weekly limits, and others when your plan has them |
 | Devin | Yes | Yes, unofficial: the address its own command line and desktop apps use. The [official API](https://docs.devin.ai/api-reference/v3/consumption/organizations-consumption-daily) is for Enterprise plans only. | Daily and weekly limits, and the balance of on-demand credits. Max has no daily limit, and Teams only has credits. |
 | Capy | Yes | Yes, [official API](https://docs.capy.ai/api-reference/usage/get-usage-balance) | Credits, machine time and reviews used this month, and the balance. Figures are for the whole organization. |
-| Cursor / Grok | Yes, through the command line tool they share | No: no API key can read the plan's limits. | The weekly limit that Cursor and Grok share on one X subscription, and what you spent of your monthly limit for pay as you go. |
+| Grok Build | Yes, through the Grok Build CLI | No: no API key can read the plan's limits. | Weekly usage and spending against the monthly pay-as-you-go limit. |
+| OpenRouter | Yes | Yes, [official API](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key) | Usage against daily, weekly, and monthly budgets that apply to the key, or monthly key spending when no limit is set. |
 
 The app says the same on each provider's screen. Unofficial addresses can change or stop working at any time. The routes and terms were checked in December 2026.
 

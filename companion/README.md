@@ -70,7 +70,8 @@ It asks for a password, which `npm run password` shows. To choose your own, set 
 | Z.ai | Unofficial: the address its own usage plugin uses | An API key |
 | Devin | Unofficial: the address its own command line and desktop apps use | A [personal access token](https://docs.devin.ai/api-reference/personal-access-tokens) from Settings > Devin API. It can do everything you can in Devin, so give it an expiration date. |
 | Capy | [Official API](https://docs.capy.ai/api-reference/usage/get-usage-balance) | An [API key](https://capy.ai/settings/api). Best for a service user with the `read_only` role and access to all projects. |
-| Cursor / Grok | `grok usage --json`, documented in the guide that is installed with it, except for the JSON itself | The [command line tool](https://docs.grok.com/build/overview) that Cursor and Grok share, 2.0.21 or later, signed in |
+| Grok Build | `grok usage --json`, documented in the guide that is installed with it, except for the JSON itself | The [Grok Build CLI](https://docs.grok.com/build/overview), 2.0.21 or later, signed in |
+| OpenRouter | [Official API](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key) | An API key from the account or workspace whose budgets you want to see |
 
 - The ones that are read with a command appear by themselves when it is installed for the user that runs the server. The server only runs the command. It never opens the tools' sign-in files.
 - None of these requests uses a model, so checking your usage doesn't use any of it. A tool that is too old to have the command is not asked, because it could take the word as a prompt.
@@ -95,6 +96,7 @@ It asks for a password, which `npm run password` shows. To choose your own, set 
     "opencode-go": { "key": "…" },
     "command-code": { "key": "…" },
     "deepseek": { "key": "…" },
+    "openrouter": { "key": "…" },
     "zai": { "key": "…" },
     "devin": { "key": "…" },
     "capy": { "key": "…" }
@@ -229,7 +231,7 @@ Both requests require `Authorization: Bearer <token>` and return the same respon
 }
 ```
 
-- All twelve providers are always there, in the same order. New ones are added at the end, and an app that doesn't know one leaves it out. One that fails doesn't affect the others.
+- All thirteen providers are always there, in the same order. New ones are added at the end, and an app that doesn't know one leaves it out. One that fails doesn't affect the others.
 - `window`: `5h`, `daily`, `weekly`, `monthly` or `balance`.
 - `usedPercent`: from 0, or `null` when the provider reports no limit. `amount` then has what it does report, in a currency or `credits`, `used` or `left`. Some providers report both.
 - `scope`: what the limit covers when that isn't the whole plan, like a group of models or what you pay for on top of it.

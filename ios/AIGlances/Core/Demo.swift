@@ -14,6 +14,18 @@ struct DemoHttp: Http {
         if url.hasSuffix("/v1/usage") { return answer(Self.usage(Date())) }
         if url.hasSuffix("api.github.com/user") { return answer(#"{"login":"monalisa"}"#) }
         if url.contains("ai_credit/usage") { return answer(#"{"usageItems":[{"unitType":"ai-credits","grossQuantity":6720}]}"#) }
+        if url == "https://openrouter.ai/api/v1/key" {
+            let now = Date()
+            return answer("""
+                {"data":{"budgets":[
+                  {"scope":"workspace","limit_usd":5,"spend_usd":2,"remaining_usd":3,"reset_interval":"daily",
+                   "resets_at":"\((now + 14 * 3600).ISO8601Format())"},
+                  {"scope":"workspace","limit_usd":25,"spend_usd":13.5,"remaining_usd":11.5,"reset_interval":"weekly",
+                   "resets_at":"\((now + 82 * 3600).ISO8601Format())"},
+                  {"scope":"workspace","limit_usd":100,"spend_usd":63,"remaining_usd":37,"reset_interval":"monthly",
+                   "resets_at":"\((now + 260 * 3600).ISO8601Format())"}]}}
+                """)
+        }
         return HttpResult(status: 404, body: Data("{}".utf8))
     }
 

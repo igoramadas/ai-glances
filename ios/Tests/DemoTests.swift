@@ -56,7 +56,7 @@ struct DemoTests {
         // Not even the Keychain is needed.
         credentials.isLocked.value = true
         #expect(try await repository.connectServer(DemoServer.address, token: "") == nil)
-        #expect(try state.connected.count == 11)
+        #expect(try state.connected.count == 12)
         #expect(try state.server.map { Set($0.missing.keys) } == [.meta])
         let before = try state
         #expect(before.connected.allSatisfy(before.isDemo))

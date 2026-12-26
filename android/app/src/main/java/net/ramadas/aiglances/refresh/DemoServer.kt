@@ -62,6 +62,11 @@ object DemoServer {
             Limit(UsageWindow.WEEKLY, 57, 101.0),
             Limit(UsageWindow.MONTHLY, 24, 290.0, "Pay as you go", Amount(50.0, "USD", isUsed = true)),
         ),
+        ProviderId.OPENROUTER to listOf(
+            Limit(UsageWindow.DAILY, 40, 14.0, allowance = Amount(5.0, "USD", isUsed = true)),
+            Limit(UsageWindow.WEEKLY, 54, 82.0, allowance = Amount(25.0, "USD", isUsed = true)),
+            Limit(UsageWindow.MONTHLY, 63, 260.0, allowance = Amount(100.0, "USD", isUsed = true)),
+        ),
     )
 
     private val BALANCES = mapOf(ProviderId.DEEPSEEK to 12.4, ProviderId.DEVIN to 18.5)
