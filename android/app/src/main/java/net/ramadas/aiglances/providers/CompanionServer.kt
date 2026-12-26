@@ -48,8 +48,9 @@ object CompanionServer {
     )
 
     /** One request for all providers. Those this version doesn't know are left out. */
-    suspend fun fetch(url: String, token: String, now: Long, http: Http): Map<ProviderId, ServerReading> {
-        val root = http.getJson("$url/v1/usage", token)
+    suspend fun fetch(url: String, token: String, now: Long, http: Http, force: Boolean = false): Map<ProviderId, ServerReading> {
+        val query = if (force) "?refresh=1" else ""
+        val root = http.getJson("$url/v1/usage$query", token)
         if (root.number("version") != VERSION) unreadable()
         val generatedAt = root["generatedAt"].asInstant() ?: unreadable()
         return (root.array("providers") ?: unreadable()).filterIsInstance<JsonObject>().mapNotNull { provider ->

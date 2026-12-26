@@ -47,6 +47,7 @@ class UsageRepository(
 
     /** The server is asked for all its providers at once, under the name null. */
     private val running = mutableMapOf<ProviderId?, Deferred<Unit>>()
+    private var forcedServer: Deferred<Unit>? = null
 
     private val _refreshing = MutableStateFlow(emptySet<ProviderId>())
     val refreshing: StateFlow<Set<ProviderId>> = _refreshing.asStateFlow()
@@ -55,18 +56,29 @@ class UsageRepository(
      * Refreshes [ids] and returns when all are done. A provider that is already being refreshed is not asked twice;
      * this call waits for that answer instead. One request covers all providers that come from the server.
      */
-    suspend fun refresh(ids: Collection<ProviderId>) {
+    suspend fun refresh(ids: Collection<ProviderId>, force: Boolean = false) {
         val accounts = store.data.first().accounts
-        start(ids.map { id -> id.takeUnless { accounts[it]?.fromServer == true } })
+        start(ids.map { id -> id.takeUnless { accounts[it]?.fromServer == true } }, force)
     }
 
     /** Asks the server, also when none of its providers is connected yet. */
     suspend fun refreshServer() = start(listOf(null))
 
-    private suspend fun start(names: List<ProviderId?>) = lock.withLock {
+    private suspend fun start(names: List<ProviderId?>, force: Boolean = false) = lock.withLock {
         names.distinct().map { id ->
-            running[id]?.takeIf { it.isActive }
-                ?: scope.async { if (id == null) askServer() else refreshOne(id) }.also { running[id] = it }
+            val current = running[id]?.takeIf { it.isActive }
+            if (id == null) {
+                forcedServer?.takeIf { it.isActive } ?: if (force) {
+                    scope.async {
+                        current?.join()
+                        askServer(force = true)
+                    }.also { forcedServer = it }
+                } else {
+                    current ?: scope.async { askServer(force = false) }.also { running[id] = it }
+                }
+            } else {
+                current ?: scope.async { refreshOne(id) }.also { running[id] = it }
+            }
         }
     }.awaitAll()
 
@@ -132,7 +144,7 @@ class UsageRepository(
         store.updateData { if (it.server?.isDemo == true) it.withoutServer() else it }
     }
 
-    private suspend fun askServer() {
+    private suspend fun askServer(force: Boolean) {
         val state = store.data.first()
         val server = state.server ?: return
         if (server.isDemo) {
@@ -146,7 +158,7 @@ class UsageRepository(
             val outcome = runCatching {
                 if (!isOnline()) throw UsageException(UsageError.OFFLINE)
                 val token = credentials.get(server.keyName) ?: throw UsageException(UsageError.SIGN_IN)
-                CompanionServer.fetch(server.url, token, time, http)
+                CompanionServer.fetch(server.url, token, time, http, force = force)
             }
             val failure = outcome.exceptionOrNull()
             if (failure != null && failure !is UsageException) throw failure

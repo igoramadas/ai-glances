@@ -252,7 +252,7 @@ struct RefreshIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         // A failure is saved with the figures, and the widget says so.
-        try? await AppGroup.repository.refresh(providers.compactMap(ProviderId.init(rawValue:)))
+        try? await AppGroup.repository.refresh(providers.compactMap(ProviderId.init(rawValue:)), force: true)
         // One request can bring figures for the other widgets too.
         WidgetCenter.shared.reloadAllTimelines()
         return .result()

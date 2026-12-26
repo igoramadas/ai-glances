@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test"
 import { ConfigError, loadConfig, newToken, parseConfig } from "../src/config.ts"
 import { isLoopback, isPrivate } from "../src/network.ts"
 import { createUsageServer } from "../src/server.ts"
-import { PROVIDER_IDS, UsageError, type ProviderId } from "../src/types.ts"
+import { PROVIDER_IDS, UsageError, type Limit, type ProviderId, type UsageResponse } from "../src/types.ts"
 import { createRead, Usage, type Read } from "../src/usage.ts"
 import { fakeFetch, fakeRun, used } from "./helpers.ts"
 
@@ -16,6 +16,26 @@ const TOKEN = newToken()
 const byId = async (usage: Usage, id: ProviderId) => (await usage.get()).providers.find((provider) => provider.id === id)!
 
 // Cache
+
+test("the background loop warms, refreshes and stops without requests", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] })
+  let reads = 0
+  const usage = new Usage(async () => [used("5h", ++reads)], 5)
+  usage.start()
+  usage.start()
+  assert.equal(reads, PROVIDER_IDS.length)
+  await Promise.resolve()
+  assert.equal((await usage.get(0)).providers[0]?.limits[0]?.usedPercent, 1)
+  t.mock.timers.tick(5 * MINUTE - 1)
+  assert.equal(reads, PROVIDER_IDS.length)
+  t.mock.timers.tick(1)
+  assert.equal(reads, 2 * PROVIDER_IDS.length)
+  await Promise.resolve()
+  assert.equal((await usage.get(0)).providers[0]?.limits[0]?.usedPercent, PROVIDER_IDS.length + 1)
+  usage.stop()
+  t.mock.timers.tick(5 * MINUTE)
+  assert.equal(reads, 2 * PROVIDER_IDS.length)
+})
 
 test("a reading is kept for the cache time and shared by requests at the same time", async () => {
   let time = 1_798_000_000_000
@@ -114,6 +134,7 @@ test("usage needs the token, health doesn't", async (t) => {
     assert.deepEqual(await response.json(), { error: "unauthorized" })
   }
   assert.equal((await get(`/v1/usage?token=${TOKEN}`)).status, 401)
+  assert.equal((await get("/v1/usage?refresh=1")).status, 401)
   assert.equal(reads, 0)
 
   const response = await get("/v1/usage", `Bearer ${TOKEN}`)
@@ -128,6 +149,38 @@ test("usage needs the token, health doesn't", async (t) => {
   assert.deepEqual(await (await get("/health")).json(), { status: "ok" })
   assert.equal((await get("/v1/usage", `Bearer ${TOKEN}`, "POST")).status, 405)
   assert.equal((await get("/v2/usage", `Bearer ${TOKEN}`)).status, 404)
+})
+
+test("normal requests use the cache even during an explicit refresh", { timeout: 5_000 }, async (t) => {
+  let reads = 0
+  const { promise: reading, resolve: started } = Promise.withResolvers<void>()
+  const { promise: result, resolve: finish } = Promise.withResolvers<Limit[]>()
+  const usage = new Usage(async (id) => {
+    if (id !== "claude") return []
+    if (++reads === 1) return [used("5h", 1)]
+    started()
+    return result
+  }, 5)
+  await usage.get(undefined, true)
+  const url = await start(t, usage)
+  const get = async (query = "") => {
+    const response = await fetch(`${url}/v1/usage${query}`, { headers: { authorization: `Bearer ${TOKEN}` } })
+    assert.equal(response.status, 200)
+    return (await response.json() as UsageResponse).providers[0]
+  }
+  assert.deepEqual((await get("?refresh=0"))?.limits, [used("5h", 1)])
+  assert.equal(reads, 1)
+  const fresh = get("?refresh=1")
+  try {
+    await reading
+    assert.deepEqual((await get())?.limits, [used("5h", 1)])
+    assert.equal(reads, 2)
+  } finally {
+    finish([used("5h", 7)])
+  }
+  assert.deepEqual((await fresh)?.limits, [used("5h", 7)])
+  assert.deepEqual((await get("?refresh=true"))?.limits, [used("5h", 7)])
+  assert.equal(reads, 3)
 })
 
 // Config

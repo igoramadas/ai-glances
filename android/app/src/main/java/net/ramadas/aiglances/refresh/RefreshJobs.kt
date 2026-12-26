@@ -49,10 +49,13 @@ class RefreshJobs(private val context: Context) {
     }
 
     /** Refreshes [ids] as soon as possible, for a tap on a widget. */
-    fun refreshNow(ids: Collection<ProviderId>) {
-        val extras = PersistableBundle().apply { putStringArray(EXTRA_IDS, ids.map { it.name }.toTypedArray()) }
+    fun refreshNow(ids: Collection<ProviderId>, force: Boolean = false) {
+        val extras = PersistableBundle().apply {
+            putStringArray(EXTRA_IDS, ids.map { it.name }.toTypedArray())
+            putBoolean(EXTRA_FORCE, force)
+        }
         // One job per set of providers, so a second tap elsewhere doesn't replace the first.
-        val id = NOW + ids.sumOf { 1 shl it.ordinal }
+        val id = NOW + 2 * ids.sumOf { 1 shl it.ordinal } + if (force) 1 else 0
         val expedited = scheduler.schedule(job(id).setExpedited(true).setExtras(extras).build())
         // The system limits how many expedited jobs an app gets.
         if (expedited == JobScheduler.RESULT_FAILURE) scheduler.schedule(job(id).setExtras(extras).build())
@@ -71,6 +74,7 @@ class RefreshJobs(private val context: Context) {
         const val WHEN_ONLINE = 2
         const val NOW = 1000
         const val EXTRA_IDS = "ids"
+        const val EXTRA_FORCE = "force"
     }
 }
 
@@ -87,7 +91,7 @@ class RefreshJobService : JobService() {
                     RefreshJobs.WHEN_ONLINE -> state.usage.filterValues { it.error == UsageError.OFFLINE }.keys
                     else -> RefreshPolicy.due(state, app.jobs.isBatterySaver, System.currentTimeMillis())
                 }
-                app.refresh(ids)
+                app.refresh(ids, force = params.extras.getBoolean(RefreshJobs.EXTRA_FORCE))
             } finally {
                 jobFinished(params, false)
             }

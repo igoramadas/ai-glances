@@ -215,6 +215,14 @@ struct RepositoryTests {
         #expect(try state.usage[.zai]?.error == nil)
     }
 
+    @Test func aForcedRefreshAsksTheServerForFreshFigures() async throws {
+        let repository = repository()
+        _ = try await repository.connectServer(url, token: "token")
+        requested.value = []
+        try await repository.refresh([.claude, .zai], force: true)
+        #expect(requested.value == ["\(url)/v1/usage?refresh=1"])
+    }
+
     @Test func aRejectedTokenStopsThePollingAProblemOnTheServerDoesNot() async throws {
         let repository = repository()
         _ = try await repository.connectServer(url, token: "token")

@@ -157,7 +157,10 @@ The app uses plain HTTP only for private addresses. For HTTPS the certificate ha
 
 ## API
 
-`GET /v1/usage` with `Authorization: Bearer <token>`:
+The server reads providers at startup, then every `cacheMinutes` (5 by default).
+`GET /v1/usage` returns the latest cached figures without waiting for providers, even while a read is running.
+Use `GET /v1/usage?refresh=1` to ask for a fresh read, as the widget's refresh button does.
+Both requests require `Authorization: Bearer <token>` and return the same response shape:
 
 ```json
 {

@@ -23,8 +23,9 @@ enum CompanionServer {
     ]
 
     /// One request for all providers. Those this version doesn't know are left out.
-    static func fetch(_ url: String, token: String, now: Date, http: any Http) async throws -> [ProviderId: ServerReading] {
-        let root = try await http.getJson("\(url)/v1/usage", key: token)
+    static func fetch(_ url: String, token: String, now: Date, http: any Http, force: Bool = false) async throws -> [ProviderId: ServerReading] {
+        let query = force ? "?refresh=1" : ""
+        let root = try await http.getJson("\(url)/v1/usage\(query)", key: token)
         guard root.number("version") == 1, let generatedAt = root.date("generatedAt"), let providers = root.objects("providers")
         else { throw UsageFailure(error: .unreadable) }
         var readings: [ProviderId: ServerReading] = [:]

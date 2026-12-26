@@ -26,6 +26,7 @@ function serve(config: Config, demo: boolean): void {
     process.exit(1)
   })
   server.listen(config.port, config.host, () => {
+    usage.start()
     console.log(`Listening on ${httpUrl(config.host, config.port)}${demo ? " with made-up figures" : ""}. "npm run link" connects the app.`)
     if (config.password) console.log('The homepage is there too. "npm run password" shows its password.')
     else console.warn(`The homepage is off: a password can't be saved in ${folder}. Set AIGLANCES_PASSWORD instead.`)
@@ -35,6 +36,7 @@ function serve(config: Config, demo: boolean): void {
   })
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
+      usage.stop()
       server.close(() => process.exit(0))
       server.closeAllConnections()
     })
@@ -69,7 +71,7 @@ function password(config: Config): void {
 }
 
 async function check(config: Config): Promise<void> {
-  const { providers } = await createUsage(config).get()
+  const { providers } = await createUsage(config).get(undefined, true)
   for (const { name, limits, error } of providers) {
     console.log(`${name.padEnd(16)}${error ? `${error.code}: ${error.message}` : limits.map(summary).join(", ")}`)
   }

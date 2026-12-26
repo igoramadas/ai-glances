@@ -95,7 +95,9 @@ export function createUsageServer(config: ServerConfig, usage: Usage, now: () =>
       response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers })
       response.end(JSON.stringify(body))
     }
-    const path = request.url?.split("?", 1)[0] ?? ""
+    const target = request.url ?? ""
+    const queryAt = target.indexOf("?")
+    const path = queryAt < 0 ? target : target.slice(0, queryAt)
     const allow = Object.hasOwn(methods, path) ? methods[path] : undefined
     if (!allow) return send(404, { error: "not_found" })
     if (!allow.split(", ").includes(request.method ?? "")) return send(405, { error: "method_not_allowed" }, { allow })
@@ -105,7 +107,8 @@ export function createUsageServer(config: ServerConfig, usage: Usage, now: () =>
       if (!sameSecret(request.headers.authorization ?? "", `Bearer ${token}`)) {
         return send(401, { error: "unauthorized" }, { "www-authenticate": "Bearer" })
       }
-      send(200, await usage.get())
+      const refresh = queryAt < 0 ? null : new URLSearchParams(target.slice(queryAt + 1)).get("refresh")
+      send(200, refresh === "1" || refresh === "true" ? await usage.get(undefined, true) : await usage.get(0))
     } catch (error) {
       // The browser left before it had sent everything.
       if (!request.complete) return void response.destroy()

@@ -266,6 +266,23 @@ class ServerRefreshTest {
     }
 
     @Test
+    fun `a forced server refresh follows an active cached read`() = runTest {
+        repository().connectServer(URL, "token")
+        requested.clear()
+        val gate = CompletableDeferred<Unit>()
+        val repository = repository(gate)
+        val cached = async { repository.refresh(listOf(ProviderId.CLAUDE)) }
+        runCurrent()
+        val forced = async { repository.refresh(listOf(ProviderId.ZAI), force = true) }
+        val another = async { repository.refresh(listOf(ProviderId.CLAUDE), force = true) }
+        runCurrent()
+        assertEquals(listOf("$URL/v1/usage"), requested)
+        gate.complete(Unit)
+        listOf(cached, forced, another).forEach { it.await() }
+        assertEquals(listOf("$URL/v1/usage", "$URL/v1/usage?refresh=1"), requested)
+    }
+
+    @Test
     fun `an unreachable server keeps the last figures`() = runTest {
         val repository = repository()
         repository.connectServer(URL, "token")
