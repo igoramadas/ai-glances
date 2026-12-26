@@ -327,12 +327,14 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.badge_logo, logo != null)
         show(R.id.badge_monogram, logo == null)
         if (logo != null) {
+            val colors = palette.logoColors(item.provider, config)
             setImageViewResource(R.id.badge_logo, logo)
-            palette.logoColor(item.provider, config).set(this, R.id.badge_logo, "setColorFilter")
+            colors.tint.set(this, R.id.badge_logo, "setColorFilter")
+            colors.background.setList(this, R.id.badge, "setBackgroundTintList")
         } else {
             text(R.id.badge_monogram, info.monogram, palette.onTrack)
+            palette.track.setList(this, R.id.badge, "setBackgroundTintList")
         }
-        palette.track.setList(this, R.id.badge, "setBackgroundTintList")
     }
 
     private fun RemoteViews.progress(percent: Double, color: WidgetColor, track: WidgetColor) {

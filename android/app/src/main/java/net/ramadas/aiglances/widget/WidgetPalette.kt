@@ -62,11 +62,13 @@ class WidgetPalette private constructor(
     private val knownFill: WidgetColor.DayNight,
     private val knownText: WidgetColor.DayNight,
 ) {
-    fun logoColor(provider: ProviderId, config: WidgetConfig): WidgetColor = when (config.logoColorMode) {
-        LogoColorMode.MONOCHROME -> onTrack
-        LogoColorMode.COLORED -> WidgetColor.Fixed(
-            (config.providerColors[provider] ?: Providers[provider].defaultColor) or 0xFF000000.toInt(),
-        )
+    data class LogoColors(val tint: WidgetColor, val background: WidgetColor)
+
+    fun logoColors(provider: ProviderId, config: WidgetConfig): LogoColors {
+        if (config.logoColorMode == LogoColorMode.MONOCHROME) return LogoColors(onTrack, track)
+        val tint = (config.providerColors[provider] ?: Providers[provider].defaultColor) or 0xFF000000.toInt()
+        val behind = if (opaqueContrast(tint, Color.WHITE) >= opaqueContrast(tint, Color.BLACK)) Color.WHITE else Color.BLACK
+        return LogoColors(WidgetColor.Fixed(tint), WidgetColor.Fixed(behind))
     }
 
     fun barColor(percent: Double, provider: ProviderId, config: WidgetConfig): WidgetColor = when {

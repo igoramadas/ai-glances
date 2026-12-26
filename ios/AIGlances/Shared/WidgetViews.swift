@@ -384,17 +384,18 @@ private struct ProviderAvatar: View {
     var style: AvatarStyle
 
     var body: some View {
+        let logo = info.avatarLogo(style)
+        let colors = logo == nil ? (tint: palette.onTrack, background: palette.track) : palette.logoColors(info)
         Group {
-            if let logo = info.avatarLogo(style) {
+            if let logo {
                 Image(logo).renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
-                    .foregroundStyle(palette.logoColor(info).color)
             } else {
                 Text(info.monogram).font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(palette.onTrack.color)
             }
         }
+        .foregroundStyle(colors.tint.color)
         .frame(width: 22, height: 22)
-        .background(palette.track.color, in: .circle)
+        .background(colors.background.color, in: .circle)
         .accessibilityHidden(true)
     }
 }

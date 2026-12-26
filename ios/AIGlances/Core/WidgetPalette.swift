@@ -68,7 +68,12 @@ struct WidgetPalette: Equatable, Sendable {
 
     func level(_ percent: Double) -> RGB { percent >= Self.critical ? critical : percent >= Self.high ? high : accent }
 
-    func logoColor(_ info: ProviderInfo) -> RGB { logoColorMode == .colored ? RGB(info.defaultColor) : onTrack }
+    func logoColors(_ info: ProviderInfo) -> (tint: RGB, background: RGB) {
+        guard logoColorMode == .colored else { return (onTrack, track) }
+        let tint = RGB(info.defaultColor)
+        let background: RGB = tint.contrast(on: .white) >= tint.contrast(on: .black) ? .white : .black
+        return (tint, background)
+    }
 
     func barColor(_ percent: Double, provider: ProviderId) -> RGB {
         if monochrome { return .white }
