@@ -48,7 +48,8 @@ export class Usage {
   private readonly cacheMs: number
   private readonly now: () => number
   private readonly maxWait: number
-  private interval: NodeJS.Timeout | undefined
+  private started = false
+  private timer: NodeJS.Timeout | undefined
 
   constructor(read: Read, cacheMinutes: number, now: () => number = Date.now, maxWait = MAX_WAIT) {
     this.read = read
@@ -57,33 +58,53 @@ export class Usage {
     this.maxWait = maxWait
   }
 
-  /** Warms the cache now, then refreshes it on the configured interval. */
+  /** Warms the cache now, then reads each provider when it is due. */
   start(): void {
-    if (this.interval) return
-    const tick = () => {
-      for (const [id, entry] of this.entries) void this.refresh(id, entry, entry.error === null)
-    }
-    this.interval = setInterval(tick, this.cacheMs).unref()
-    tick()
+    if (this.started) return
+    this.started = true
+    this.refreshDue()
   }
 
   /** Stops scheduled reads; ones in flight can finish. */
   stop(): void {
-    clearInterval(this.interval)
-    this.interval = undefined
+    this.started = false
+    clearTimeout(this.timer)
+    this.timer = undefined
+  }
+
+  private refreshDue(): void {
+    const now = this.now()
+    for (const [id, entry] of this.entries) {
+      if (!entry.running && entry.nextReadAt <= now) void this.refresh(id, entry, false)
+    }
+    this.schedule()
+  }
+
+  private schedule(): void {
+    if (!this.started) return
+    clearTimeout(this.timer)
+    this.timer = undefined
+    const next = Math.min(...[...this.entries.values()].filter((entry) => !entry.running).map((entry) => entry.nextReadAt))
+    if (Number.isFinite(next)) {
+      const delay = Math.min(Math.max(0, next - this.now()), 2_147_483_647)
+      this.timer = setTimeout(() => this.refreshDue(), delay).unref()
+    }
   }
 
   /** Reads the cache, optionally waiting for the initial figures or asking for fresh ones. */
   async get(maxWait = this.maxWait, force = false): Promise<UsageResponse> {
     const entries = [...this.entries]
-    const running = force || (!this.interval && maxWait > 0)
+    const warming = this.started && !force && maxWait === 0
+    const initial = (entry: Entry) => entry.readAt === null && entry.error === null
+    const running = force || (!this.started && maxWait > 0)
       ? entries.map(([id, entry]) => this.refresh(id, entry, force))
-      : maxWait > 0 && entries.every(([, entry]) => entry.readAt === null)
-        ? entries.flatMap(([, entry]) => entry.running ? [entry.running] : [])
+      : warming || (maxWait > 0 && entries.every(([, entry]) => entry.readAt === null))
+        ? entries.flatMap(([, entry]) => entry.running && (!warming || initial(entry)) ? [entry.running] : [])
         : []
-    if (maxWait > 0 && running.length > 0) {
+    const wait = warming ? this.maxWait : maxWait
+    if (wait > 0 && running.length > 0) {
       let timer: NodeJS.Timeout | undefined
-      await Promise.race([Promise.all(running), new Promise((resolve) => (timer = setTimeout(resolve, maxWait)))])
+      await Promise.race([Promise.all(running), new Promise((resolve) => (timer = setTimeout(resolve, wait)))])
       clearTimeout(timer)
     }
     return {
@@ -100,8 +121,11 @@ export class Usage {
 
   private refresh(id: ProviderId, entry: Entry, force: boolean): Promise<void> {
     if (entry.running) return entry.running
-    if (!force && this.now() < entry.nextReadAt) return Promise.resolve()
-    entry.running = this.update(id, entry).finally(() => (entry.running = null))
+    if ((!force || entry.error?.code === "rate_limited") && this.now() < entry.nextReadAt) return Promise.resolve()
+    entry.running = this.update(id, entry).finally(() => {
+      entry.running = null
+      this.schedule()
+    })
     return entry.running
   }
 
