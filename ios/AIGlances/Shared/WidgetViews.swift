@@ -99,7 +99,7 @@ private struct SquareView: View {
     @ViewBuilder private func figure(reset: Bool) -> some View {
         if let meter = item.main, let percent = meter.percent, config.style == .pie {
             VStack(spacing: 4) {
-                Pie(percent: percent, palette: palette)
+                Pie(percent: percent, palette: palette, color: palette.barColor(percent, provider: item.provider))
                     .frame(minHeight: 40, idealHeight: 52, maxHeight: .infinity)
                     .frame(maxWidth: .infinity)
                 HStack(spacing: 6) {
@@ -114,7 +114,7 @@ private struct SquareView: View {
                 Spacer(minLength: 0)
                 Text(item.main.map(formats.value) ?? "–")
                     .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                    .foregroundStyle((item.main?.percent.map(palette.level) ?? palette.text).color)
+                    .foregroundStyle((item.main?.percent.map { palette.barColor($0, provider: item.provider) } ?? palette.text).color)
                     .minimumScaleFactor(0.5)
                     .invalidatableContent()
                 details(item.main, reset: reset)
@@ -201,7 +201,9 @@ private struct BarView: View {
                 }
                 .font(.footnote)
                 .lineLimit(1)
-                if let percent = item.main?.percent { UsageBar(percent: percent, palette: palette, height: 12) }
+                if let percent = item.main?.percent {
+                    UsageBar(percent: percent, palette: palette, height: 12, color: palette.barColor(percent, provider: item.provider))
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(formats.spoken(item, item.main))
@@ -222,9 +224,13 @@ private struct ListView: View {
     }
 
     private func rows(_ count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(content.prefix(count), id: \.provider) {
-                MeterLine(config: config, item: $0, meter: $0.main, named: true, palette: palette, formats: formats)
+        VStack(alignment: .leading, spacing: config.listStyle == .compact ? 5 : 8) {
+            ForEach(content.prefix(count), id: \.provider) { item in
+                if config.listStyle == .compact {
+                    CompactMeterLine(config: config, item: item, palette: palette, formats: formats)
+                } else {
+                    MeterLine(config: config, item: item, meter: item.main, named: true, palette: palette, formats: formats)
+                }
             }
             Spacer(minLength: 0)
             HStack {
@@ -239,6 +245,43 @@ private struct ListView: View {
         // The oldest reading, so that the time holds for every row.
         let updated = content.filter { $0.status == .ok }.compactMap(\.fetchedAt).min().map(formats.updated)
         return [updated, hidden > 0 ? "\(hidden) more" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+private struct CompactMeterLine: View {
+    var config: WidgetConfig
+    var item: ProviderContent
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProviderAvatar(info: ProviderInfo[item.provider], palette: palette)
+            if let percent = item.main?.percent {
+                UsageBar(percent: percent, palette: palette, height: 6, color: palette.barColor(percent, provider: item.provider))
+                    .frame(minWidth: 44)
+            } else {
+                Spacer(minLength: 0)
+            }
+            detail
+                .font(.caption2)
+                .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(formats.spoken(item, item.main))
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let detail = formats.compactValueOrStatus(item) {
+            Text(detail).invalidatableContent()
+        } else if let meter = item.main, config.showReset, let reset = formats.reset(meter) {
+            ViewThatFits(in: .horizontal) {
+                Text(reset)
+                Text(formats.resetDay(meter) ?? reset)
+                Color.clear.frame(width: 0, height: 0)
+            }
+        }
     }
 }
 
@@ -273,7 +316,9 @@ private struct MeterLine: View {
             }
             .font(.footnote)
             .lineLimit(1)
-            if let percent = meter?.percent { UsageBar(percent: percent, palette: palette, height: barHeight) }
+            if let percent = meter?.percent {
+                UsageBar(percent: percent, palette: palette, height: barHeight, color: palette.barColor(percent, provider: item.provider))
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(formats.spoken(item, meter))
@@ -303,21 +348,35 @@ private struct StatusLine: View {
     }
 }
 
+private struct ProviderAvatar: View {
+    var info: ProviderInfo
+    var palette: WidgetPalette
+
+    var body: some View {
+        Group {
+            if let logo = info.logo {
+                Image(logo).renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
+            } else {
+                Text(info.monogram).font(.system(size: 10, weight: .bold))
+            }
+        }
+        .foregroundStyle(palette.onTrack.color)
+        .frame(width: 22, height: 22)
+        .background(palette.track.color, in: .circle)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct ProviderName: View {
     var item: ProviderContent
     var palette: WidgetPalette
 
     var body: some View {
         let info = ProviderInfo[item.provider]
-        // A name in full says more than a monogram next to half a name.
+        // Give the full name priority on narrow widgets.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
-                Text(info.monogram)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(palette.onTrack.color)
-                    .frame(width: 22, height: 22)
-                    .background(palette.track.color, in: .circle)
-                    .accessibilityHidden(true)
+                ProviderAvatar(info: info, palette: palette)
                 name(info)
             }
             name(info)
@@ -355,6 +414,7 @@ struct UsageBar: View {
     var percent: Double
     var palette: WidgetPalette
     var height: CGFloat
+    var color: RGB?
 
     var body: some View {
         Capsule()
@@ -362,7 +422,7 @@ struct UsageBar: View {
             .overlay(alignment: .leading) {
                 GeometryReader { space in
                     Capsule()
-                        .fill(palette.level(percent).color)
+                        .fill((color ?? palette.level(percent)).color)
                         // Never narrower than its round ends, unless nothing was used.
                         .frame(width: percent <= 0 ? 0 : max(height, space.size.width * min(percent / 100, 1)))
                 }
@@ -375,11 +435,12 @@ struct UsageBar: View {
 private struct Pie: View {
     var percent: Double
     var palette: WidgetPalette
+    var color: RGB
 
     var body: some View {
         ZStack {
             Circle().fill(palette.track.color)
-            Slice(share: min(max(percent / 100, 0), 1)).fill(palette.level(percent).color).widgetAccentable()
+            Slice(share: min(max(percent / 100, 0), 1)).fill(color.color).widgetAccentable()
         }
         .aspectRatio(1, contentMode: .fit)
     }

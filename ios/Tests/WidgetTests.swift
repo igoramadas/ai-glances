@@ -182,6 +182,21 @@ struct FormatsTests {
         content.status = .failed
         #expect(formats.status(content) == "Can't refresh")
     }
+
+    @Test func compactDetailKeepsTheCachedBalanceAlongsideItsStatus() {
+        let balance = Meter(window: .balance, amount: Amount(value: 12.4, currency: "GBP"))
+        var content = ProviderContent(provider: .deepSeek, status: .ok, meters: [balance], fetchedAt: now - 3600)
+        #expect(formats.compactValueOrStatus(content) == "£12.40")
+        for (status, detail) in [(Status.stale, "Old"), (.offline, "Offline"), (.failed, "Can't refresh")] {
+            content.status = status
+            #expect(formats.compactValueOrStatus(content) == "£12.40 · \(detail), from 11:00")
+        }
+        content.meters = []
+        #expect(formats.compactValueOrStatus(content) == "Can't refresh")
+        content.status = .ok
+        content.meters = [weekly]
+        #expect(formats.compactValueOrStatus(content) == nil)
+    }
 }
 
 struct WidgetPaletteTests {
@@ -211,6 +226,50 @@ struct WidgetPaletteTests {
     @Test func warningColorsStartWhereALimitGetsClose() {
         let palette = WidgetPalette(WidgetConfig(kind: .bar), dark: false)
         #expect([79, 80, 94.9, 95, 120].map(palette.level) == [palette.accent, palette.high, palette.high, palette.critical, palette.critical])
+    }
+
+    @Test func widgetColorsChangeAtEachUsageThreshold() {
+        let palette = WidgetPalette(WidgetConfig(kind: .list), dark: false, providerColors: [.claude: 0x123456])
+        let usage: [Double] = [0, 49.9, 50, 74.9, 75, 89.9, 90, 120]
+        let colors = [0x237244, 0x237244, 0x775B00, 0x775B00, 0x8A4600, 0x8A4600, 0xB3151C, 0xB3151C]
+        #expect(usage.map { palette.barColor($0, provider: .claude) } == colors.map { RGB($0) })
+    }
+
+    @Test func providerColorsUseAnOverrideOrTheProviderDefault() {
+        let config = WidgetConfig(kind: .list, barColorMode: .provider)
+        let palette = WidgetPalette(config, dark: false, providerColors: [.claude: 0x123456])
+        #expect(palette.barColor(0, provider: .claude) == RGB(0x123456))
+        #expect(palette.barColor(100, provider: .claude) == RGB(0x123456))
+        #expect(palette.barColor(100, provider: .chatgpt) == RGB(ProviderInfo[.chatgpt].defaultColor))
+        #expect(WidgetPalette.system.barColor(100, provider: .chatgpt) == .white)
+    }
+
+    @Test func widgetDefaultsAndSavedProviderColorsAreBackwardCompatible() throws {
+        let config = WidgetConfig(kind: .list)
+        #expect(config.listStyle == .standard)
+        #expect(config.barColorMode == .usage)
+        var state = try JSONDecoder().decode(AppState.self, from: Data(#"{"accounts":{},"usage":{}}"#.utf8))
+        #expect(state.providerColors.isEmpty)
+        state.providerColors[.claude] = 0x123456
+        let saved = try JSONEncoder().encode(state)
+        #expect(try JSONDecoder().decode(AppState.self, from: saved) == state)
+    }
+
+    @Test func matchingProviderColorFallsBackToReadableText() {
+        let config = WidgetConfig(kind: .square, style: .number, background: 0x000000, barColorMode: .provider)
+        let palette = WidgetPalette(config, dark: true, providerColors: [.claude: 0x000000, .chatgpt: 0xFFFF00])
+        let resolved = palette.barColor(68, provider: .claude)
+        #expect(resolved == palette.text)
+        #expect(resolved.contrast(on: palette.fill) >= 4.5)
+        #expect(palette.barColor(68, provider: .chatgpt) == RGB(0xFFFF00))
+    }
+
+    @Test func squareNumbersRequireMoreContrastThanThePie() {
+        let providerColors: [ProviderId: Int] = [.claude: 0x666666]
+        let pie = WidgetConfig(kind: .square, style: .pie, background: 0x000000, barColorMode: .provider)
+        let number = WidgetConfig(kind: .square, style: .number, background: 0x000000, barColorMode: .provider)
+        #expect(WidgetPalette(pie, dark: true, providerColors: providerColors).barColor(68, provider: .claude) == RGB(0x666666))
+        #expect(WidgetPalette(number, dark: true, providerColors: providerColors).barColor(68, provider: .claude) == .white)
     }
 }
 

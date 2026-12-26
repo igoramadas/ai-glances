@@ -52,6 +52,7 @@ struct UsageEntry: TimelineEntry {
     /// Nil before the first unlock after a restart, when nothing can be read.
     var content: [ProviderContent]?
     var link: URL?
+    var providerColors: [ProviderId: Int] = [:]
 }
 
 struct UsageProvider<Intent: WidgetConfigurationIntent & HasWidgetConfig>: AppIntentTimelineProvider {
@@ -95,7 +96,7 @@ struct UsageProvider<Intent: WidgetConfigurationIntent & HasWidgetConfig>: AppIn
     private func entry(_ state: AppState?, _ config: WidgetConfig, at date: Date) -> UsageEntry {
         guard let state else { return UsageEntry(date: date, config: config) }
         let content = widgetContent(state, config, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, now: date)
-        return UsageEntry(date: date, config: config, content: content, link: AppLink.widget(state, content))
+        return UsageEntry(date: date, config: config, content: content, link: AppLink.widget(state, content), providerColors: state.providerColors)
     }
 }
 
@@ -126,7 +127,8 @@ struct WidgetEntryView: View {
         // Clear, Tinted and the Lock Screen: iOS removes the background and picks the colors.
         if renderingMode != .fullColor { return .system }
         // StandBy keeps the colors but shows them on black, where a chosen background's own text color could vanish.
-        if !hasBackground { return WidgetPalette(WidgetConfig(kind: entry.config.kind, theme: entry.config.theme), dark: true) }
-        return WidgetPalette(entry.config, dark: colorScheme == .dark)
+        var config = entry.config
+        if !hasBackground { config.background = nil }
+        return WidgetPalette(config, dark: !hasBackground || colorScheme == .dark, providerColors: entry.providerColors)
     }
 }

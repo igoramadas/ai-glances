@@ -13,6 +13,8 @@
     <color name="glass_accent">#9CCBFF</color>
     <color name="glass_track">#40FFFFFF</color>
 
+    <color name="usage_low">#91D9A2</color>
+    <color name="usage_medium">#EBD16F</color>
     <color name="usage_high">#FFC285</color>
     <color name="usage_critical">#FFB4AB</color>
 </resources>

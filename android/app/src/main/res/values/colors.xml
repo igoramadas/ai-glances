@@ -17,6 +17,8 @@
     <color name="glass_accent">#0A4FB8</color>
     <color name="glass_track">#29000000</color>
 
+    <color name="usage_low">#237244</color>
+    <color name="usage_medium">#775B00</color>
     <color name="usage_high">#8A4600</color>
     <color name="usage_critical">#B3151C</color>
 </resources>

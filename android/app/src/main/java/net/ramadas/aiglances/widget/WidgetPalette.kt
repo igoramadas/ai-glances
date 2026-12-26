@@ -5,10 +5,17 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.luminance
 import androidx.core.graphics.ColorUtils
 import net.ramadas.aiglances.R
+import net.ramadas.aiglances.data.BarColorMode
+import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
+import net.ramadas.aiglances.data.WidgetKind
 import net.ramadas.aiglances.data.WidgetTheme
+import net.ramadas.aiglances.providers.Providers
 
 /**
  * A color for a remote view. A [Resource] is resolved by the launcher, so it follows dark mode and the wallpaper's
@@ -40,21 +47,34 @@ class WidgetPalette private constructor(
     val fill: WidgetColor,
     val text: WidgetColor,
     val textSecondary: WidgetColor,
-    val accent: WidgetColor,
+    private val low: WidgetColor,
+    private val medium: WidgetColor,
     val track: WidgetColor,
     val onTrack: WidgetColor,
     val high: WidgetColor,
     val critical: WidgetColor,
 ) {
-    fun level(percent: Double): WidgetColor = when {
-        percent >= CRITICAL -> critical
-        percent >= HIGH -> high
-        else -> accent
+    fun barColor(percent: Double, provider: ProviderId, config: WidgetConfig): WidgetColor = when {
+        config.barColorMode == BarColorMode.PROVIDER -> {
+            val color = (config.providerColors[provider] ?: Providers[provider].defaultColor) or 0xFF000000.toInt()
+            val minimum = if (config.kind == WidgetKind.SQUARE && config.style == SquareStyle.NUMBER) 4.5 else 3.0
+            if (fill is WidgetColor.Fixed && opaqueContrast(color, fill.value) < minimum) text else WidgetColor.Fixed(color)
+        }
+        percent >= 90 -> critical
+        percent >= 75 -> high
+        percent >= 50 -> medium
+        else -> low
     }
 
     companion object {
         const val HIGH = 80.0
         const val CRITICAL = 95.0
+
+        private fun opaqueContrast(first: Int, second: Int): Double {
+            val a = ComposeColor(first).luminance().toDouble()
+            val b = ComposeColor(second).luminance().toDouble()
+            return (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+        }
 
         fun of(config: WidgetConfig): WidgetPalette {
             config.background?.let { return custom(it) }
@@ -62,12 +82,14 @@ class WidgetPalette private constructor(
             return when (config.theme) {
                 WidgetTheme.MATERIAL -> WidgetPalette(
                     color(R.color.material_fill), color(R.color.material_text), color(R.color.material_text_secondary),
-                    color(R.color.material_accent), color(R.color.material_track), color(R.color.material_on_track),
+                    color(R.color.usage_low), color(R.color.usage_medium),
+                    color(R.color.material_track), color(R.color.material_on_track),
                     color(R.color.usage_high), color(R.color.usage_critical),
                 )
                 WidgetTheme.GLASS -> WidgetPalette(
                     color(R.color.glass_fill), color(R.color.glass_text), color(R.color.glass_text_secondary),
-                    color(R.color.glass_accent), color(R.color.glass_track), color(R.color.glass_text),
+                    color(R.color.usage_low), color(R.color.usage_medium),
+                    color(R.color.glass_track), color(R.color.glass_text),
                     color(R.color.usage_high), color(R.color.usage_critical),
                 )
             }
@@ -76,18 +98,28 @@ class WidgetPalette private constructor(
         /** Labels in black or white, whichever reads better on the chosen background. */
         private fun custom(background: Int): WidgetPalette {
             val fill = ColorUtils.setAlphaComponent(background, 255)
-            val dark = ColorUtils.calculateContrast(Color.WHITE, fill) >= ColorUtils.calculateContrast(Color.BLACK, fill)
+            val dark = opaqueContrast(Color.WHITE, fill) >= opaqueContrast(Color.BLACK, fill)
             val text = if (dark) Color.WHITE else Color.BLACK
             fun color(value: Int) = WidgetColor.Fixed(value)
+            fun readable(rgb: Int): WidgetColor {
+                val base = rgb or 0xFF000000.toInt()
+                var candidate = base
+                for (step in 1..10) {
+                    if (opaqueContrast(candidate, fill) >= 4.5) break
+                    candidate = ColorUtils.blendARGB(base, text, step / 10f)
+                }
+                return color(candidate)
+            }
             return WidgetPalette(
                 fill = color(fill),
                 text = color(text),
                 textSecondary = color(ColorUtils.setAlphaComponent(text, 217)),
-                accent = color(text),
+                low = readable(if (dark) 0x91D9A2 else 0x237244),
+                medium = readable(if (dark) 0xEBD16F else 0x775B00),
                 track = color(ColorUtils.setAlphaComponent(text, 56)),
                 onTrack = color(text),
-                high = color(if (dark) 0xFFFFC285.toInt() else 0xFF6B3600.toInt()),
-                critical = color(if (dark) 0xFFFFB4AB.toInt() else 0xFF8C0009.toInt()),
+                high = readable(if (dark) 0xFFC285 else 0x8A4600),
+                critical = readable(if (dark) 0xFFB4AB else 0xB3151C),
             )
         }
 

@@ -76,6 +76,12 @@ struct Formats: Sendable {
         }
     }
 
+    func compactValueOrStatus(_ content: ProviderContent) -> String? {
+        let status = status(content)
+        guard let meter = content.main, meter.percent == nil else { return status }
+        return [value(meter), status].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// What VoiceOver says about one limit of a provider.
     func spoken(_ content: ProviderContent, _ meter: Meter?) -> String {
         [

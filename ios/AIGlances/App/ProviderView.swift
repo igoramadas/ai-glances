@@ -16,6 +16,8 @@ struct ProviderView: View {
     @State private var isBusy = false
     @State private var isConfirming = false
     @State private var problem: String?
+    @State private var colorProblem: String?
+    @State private var isSavingColor = false
 
     private var account: Account? { model.state.accounts[info.id] }
     private var ownAccount: Account? { account?.fromServer == false ? account : nil }
@@ -43,6 +45,7 @@ struct ProviderView: View {
                 }
                 if entersKey { keyForm }
                 if info.asksAllowance && (entersKey || ownAccount != nil) { allowanceForm }
+                widgetColor
                 actions(server)
             }
             .navigationTitle(info.name)
@@ -99,6 +102,42 @@ struct ProviderView: View {
     private var plans: some View {
         ForEach(Self.copilotPlans, id: \.0) { plan, credits in
             Button("\(plan): \(credits.formatted())") { allowance = String(credits) }.buttonStyle(.bordered).controlSize(.small)
+        }
+    }
+
+    private var widgetColor: some View {
+        Section {
+            Picker("Bar color", selection: Binding(
+                get: { model.state.providerColors[info.id] },
+                set: { rgb in
+                    isSavingColor = true
+                    Task {
+                        colorProblem = await model.setProviderColor(info.id, rgb)
+                        isSavingColor = false
+                    }
+                }
+            )) {
+                colorOption("Default", rgb: info.defaultColor).tag(nil as Int?)
+                ForEach(WidgetBackground.allCases, id: \.self) { choice in
+                    if let rgb = choice.rgb {
+                        colorOption(choice.rawValue.capitalized, rgb: rgb).tag(rgb as Int?)
+                    }
+                }
+            }
+            .disabled(isSavingColor)
+            if let colorProblem { ProblemText(colorProblem) }
+        } footer: {
+            Text("Used by widgets with Bar Color set to Provider.")
+        }
+    }
+
+    private func colorOption(_ name: String, rgb: Int) -> some View {
+        Label {
+            Text(name)
+        } icon: {
+            Circle().fill(RGB(rgb).color)
+                .overlay { Circle().strokeBorder(.secondary, lineWidth: 1) }
+                .frame(width: 14, height: 14)
         }
     }
 

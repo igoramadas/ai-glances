@@ -10,6 +10,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import net.ramadas.aiglances.R
+import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.Meter
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
@@ -91,8 +92,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.header, item != null && !small)
         if (small) show(R.id.refresh, false)
         if (item != null) {
-            badgeAndName(R.id.badge, R.id.name, item, palette)
-            // A name in full says more than a monogram next to half a name.
+            badge(item, palette)
+            text(R.id.name, Providers[item.provider].name, palette.text)
+            // Give the full name priority on narrow widgets.
             val room = size.width - 2 * PADDING - 19
             show(R.id.badge, BADGE + textWidth(Providers[item.provider].name, 14f, bold = true) <= room)
         }
@@ -114,12 +116,12 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
                 setViewLayoutHeight(id, diameter, TypedValue.COMPLEX_UNIT_DIP)
             }
             setImageViewBitmap(R.id.pie, pieMask(context.resources, percent, diameter))
-            palette.level(percent).set(this, R.id.pie, "setColorFilter")
+            palette.barColor(percent, item!!.provider, config).set(this, R.id.pie, "setColorFilter")
             palette.track.setList(this, R.id.pie_track, "setImageTintList")
             text(R.id.value, formats.value(meter), palette.text)
         } else {
             val number = meter?.let(formats::value) ?: if (item == null) "+" else "–"
-            text(R.id.number, number, if (percent != null) palette.level(percent) else palette.text)
+            text(R.id.number, number, if (percent != null) palette.barColor(percent, item!!.provider, config) else palette.text)
         }
 
         val detail = when {
@@ -148,7 +150,8 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         val expanded = fits >= 2 && item.meters.size >= 2
         show(R.id.header, expanded)
         if (expanded) {
-            badgeAndName(R.id.badge, R.id.name, item, palette)
+            badge(item, palette)
+            text(R.id.name, Providers[item.provider].name, palette.text)
             item.meters.take(fits).sortedBy { it.window }.forEach { meter ->
                 addView(R.id.rows, meterRow(config, item, meter, palette, width, Row.LIMIT))
             }
@@ -166,13 +169,18 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         size: SizeF,
     ) {
         removeAllViews(R.id.rows)
+        val compact = config.listStyle == ListStyle.COMPACT
+        val width = size.width - 2 * PADDING
         var height = PADDING + FOOTER_HEIGHT
         val fits = content.takeWhile {
-            height += rowHeight(hasBar = it.main?.percent != null)
+            height += if (compact) maxOf(BADGE_SIZE, 19f * context.resources.configuration.fontScale) + 6
+                else rowHeight(hasBar = it.main?.percent != null)
             height <= size.height
         }.size.coerceAtLeast(1)
         content.take(fits).forEach {
-            addView(R.id.rows, meterRow(config, it, it.main, palette, size.width - 2 * PADDING, Row.PROVIDER))
+            val row = if (compact) compactRow(config, it, palette, width)
+                else meterRow(config, it, it.main, palette, width, Row.PROVIDER)
+            addView(R.id.rows, row)
         }
         if (content.isEmpty()) addView(R.id.rows, messageRow(context.getString(R.string.choose_providers), palette))
 
@@ -209,8 +217,8 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         val title = if (named) Providers[item.provider].name else label.orEmpty()
         // What the line has left for the detail, next to the title, the value and the gaps.
         val space = width - textWidth(title, 14f, bold = true) - textWidth(value, 14f, bold = true) - GAPS
-        val badge = named && space >= BADGE
-        show(R.id.row_badge, badge)
+        val showBadge = named && space >= BADGE
+        show(R.id.badge, showBadge)
         if (space < 0) {
             setViewLayoutWidth(
                 R.id.row_name,
@@ -218,18 +226,15 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
                 TypedValue.COMPLEX_UNIT_DIP,
             )
         }
-        if (named) {
-            badgeAndName(R.id.row_badge, R.id.row_name, item, palette)
-        } else {
-            text(R.id.row_name, title, palette.text)
-        }
+        if (showBadge) badge(item, palette)
+        text(R.id.row_name, title, palette.text)
 
         val prefix = label.takeIf { named }
         val resets = if (config.showReset && meter != null) listOf(formats.reset(meter), formats.resetDay(meter)) else listOf()
         val details = formats.status(item)?.let(::listOf)
             ?: (resets + null).map { listOfNotNull(prefix, it).joinToString(" · ") }
         // The longest text that fits, so that nothing ends in dots halfway through a time.
-        val room = if (below) width else space - if (badge) BADGE else 0f
+        val room = if (below) width else space - if (showBadge) BADGE else 0f
         val detail = if (room > MIN_DETAIL) fitting(details, room).orEmpty() else ""
         val color = if (item.needsAttention) palette.high else palette.textSecondary
         text(R.id.row_detail, if (below) "" else detail, color)
@@ -237,13 +242,37 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.row_detail_below, below)
         text(R.id.row_value, value, palette.text)
         show(R.id.row_bar, percent != null)
-        if (percent != null) progress(R.id.row_bar, percent, palette)
+        if (percent != null) progress(percent, palette.barColor(percent, item.provider, config), palette.track)
         setContentDescription(R.id.row, describe(item, details.first(), meter))
     }
 
-    /** The first of [texts], from long to short, that fits in [width], or else the last. */
-    private fun fitting(texts: List<String>, width: Float): String? =
-        texts.firstOrNull { textWidth(it, 12f) <= width } ?: texts.lastOrNull()
+    private fun compactRow(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, width: Float) =
+        RemoteViews(context.packageName, R.layout.widget_row_compact).apply {
+            badge(item, palette)
+            val meter = item.main
+            val percent = meter?.percent
+            val status = formats.status(item)
+            val room = (width - BADGE - 8f - if (percent != null) 44f else 0f).coerceAtLeast(0f)
+            val value = meter?.takeIf { percent == null }?.let(formats::value)
+            val statusOrValue = listOfNotNull(value, status).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+            val detail = statusOrValue ?: meter?.takeIf { config.showReset }?.let {
+                fitting(listOfNotNull(formats.reset(it), formats.resetDay(it)), room - 4f, fallback = null)
+            }
+            show(R.id.row_detail, !detail.isNullOrEmpty())
+            if (!detail.isNullOrEmpty()) {
+                if (statusOrValue != null && textWidth(detail, 12f) > room) {
+                    setViewLayoutWidth(R.id.row_detail, room, TypedValue.COMPLEX_UNIT_DIP)
+                }
+                text(R.id.row_detail, detail, if (item.needsAttention) palette.high else palette.textSecondary)
+            }
+            setViewVisibility(R.id.row_bar, if (percent == null) View.INVISIBLE else View.VISIBLE)
+            if (percent != null) progress(percent, palette.barColor(percent, item.provider, config), palette.track)
+            setContentDescription(R.id.row, describe(item, if (value != null) status else detail, meter))
+        }
+
+    /** The first of [texts], from long to short, that fits in [width]. */
+    private fun fitting(texts: List<String>, width: Float, fallback: String? = texts.lastOrNull()): String? =
+        texts.firstOrNull { textWidth(it, 12f) <= width } ?: fallback
 
     /** In dp, for text of [sp] in the system font. */
     private fun textWidth(text: String, sp: Float, bold: Boolean = false): Float {
@@ -255,24 +284,30 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
 
     private fun messageRow(message: String, palette: WidgetPalette) =
         RemoteViews(context.packageName, R.layout.widget_row).apply {
-            show(R.id.row_badge, false)
+            show(R.id.badge, false)
             show(R.id.row_bar, false)
             text(R.id.row_name, message, palette.text)
             text(R.id.row_detail, "", palette.textSecondary)
             text(R.id.row_value, "", palette.text)
         }
 
-    private fun RemoteViews.badgeAndName(badge: Int, name: Int, item: ProviderContent, palette: WidgetPalette) {
+    private fun RemoteViews.badge(item: ProviderContent, palette: WidgetPalette) {
         val info = Providers[item.provider]
-        text(badge, info.monogram, palette.onTrack)
-        palette.track.setList(this, badge, "setBackgroundTintList")
-        text(name, info.name, palette.text)
+        show(R.id.badge_logo, info.logo != null)
+        show(R.id.badge_monogram, info.logo == null)
+        if (info.logo != null) {
+            setImageViewResource(R.id.badge_logo, info.logo)
+            palette.onTrack.set(this, R.id.badge_logo, "setColorFilter")
+        } else {
+            text(R.id.badge_monogram, info.monogram, palette.onTrack)
+        }
+        palette.track.setList(this, R.id.badge, "setBackgroundTintList")
     }
 
-    private fun RemoteViews.progress(id: Int, percent: Double, palette: WidgetPalette) {
-        setProgressBar(id, SCALE, (percent * SCALE / 100).roundToInt().coerceIn(0, SCALE), false)
-        palette.level(percent).setList(this, id, "setProgressTintList")
-        palette.track.setList(this, id, "setProgressBackgroundTintList")
+    private fun RemoteViews.progress(percent: Double, color: WidgetColor, track: WidgetColor) {
+        setProgressBar(R.id.row_bar, SCALE, (percent * SCALE / 100).roundToInt().coerceIn(0, SCALE), false)
+        color.setList(this, R.id.row_bar, "setProgressTintList")
+        track.setList(this, R.id.row_bar, "setProgressBackgroundTintList")
     }
 
     private fun RemoteViews.text(id: Int, value: String, color: WidgetColor) {
