@@ -37,8 +37,8 @@ interface Entry {
 }
 
 /**
- * Keeps the last reading of every provider in memory. Nothing is read until someone asks, and then only what is older
- * than the cache time. Requests at the same time share one reading.
+ * Keeps the last reading of every provider in memory. The server fills the cache in the background; concurrent
+ * refreshes share one reading per provider.
  */
 export class Usage {
   private readonly entries = new Map<ProviderId, Entry>(
@@ -48,6 +48,8 @@ export class Usage {
   private readonly cacheMs: number
   private readonly now: () => number
   private readonly maxWait: number
+  private started = false
+  private timer: NodeJS.Timeout | undefined
 
   constructor(read: Read, cacheMinutes: number, now: () => number = Date.now, maxWait = MAX_WAIT) {
     this.read = read
@@ -56,12 +58,55 @@ export class Usage {
     this.maxWait = maxWait
   }
 
-  /** Waits at most [maxWait] for new figures, then answers with the last ones. */
-  async get(maxWait = this.maxWait): Promise<UsageResponse> {
-    const running = [...this.entries].map(([id, entry]) => this.refresh(id, entry))
-    let timer: NodeJS.Timeout | undefined
-    await Promise.race([Promise.all(running), new Promise((resolve) => (timer = setTimeout(resolve, maxWait)))])
-    clearTimeout(timer)
+  /** Warms the cache now, then reads each provider when it is due. */
+  start(): void {
+    if (this.started) return
+    this.started = true
+    this.refreshDue()
+  }
+
+  /** Stops scheduled reads; ones in flight can finish. */
+  stop(): void {
+    this.started = false
+    clearTimeout(this.timer)
+    this.timer = undefined
+  }
+
+  private refreshDue(): void {
+    const now = this.now()
+    for (const [id, entry] of this.entries) {
+      if (!entry.running && entry.nextReadAt <= now) void this.refresh(id, entry, false)
+    }
+    this.schedule()
+  }
+
+  private schedule(): void {
+    if (!this.started) return
+    clearTimeout(this.timer)
+    this.timer = undefined
+    const next = Math.min(...[...this.entries.values()].filter((entry) => !entry.running).map((entry) => entry.nextReadAt))
+    if (Number.isFinite(next)) {
+      const delay = Math.min(Math.max(0, next - this.now()), 2_147_483_647)
+      this.timer = setTimeout(() => this.refreshDue(), delay).unref()
+    }
+  }
+
+  /** Reads the cache, optionally waiting for the initial figures or asking for fresh ones. */
+  async get(maxWait = this.maxWait, force = false): Promise<UsageResponse> {
+    const entries = [...this.entries]
+    const warming = this.started && !force && maxWait === 0
+    const initial = (entry: Entry) => entry.readAt === null && entry.error === null
+    const running = force || (!this.started && maxWait > 0)
+      ? entries.map(([id, entry]) => this.refresh(id, entry, force))
+      : warming || (maxWait > 0 && entries.every(([, entry]) => entry.readAt === null))
+        ? entries.flatMap(([, entry]) => entry.running && (!warming || initial(entry)) ? [entry.running] : [])
+        : []
+    const wait = warming ? this.maxWait : maxWait
+    if (wait > 0 && running.length > 0) {
+      let timer: NodeJS.Timeout | undefined
+      await Promise.race([Promise.all(running), new Promise((resolve) => (timer = setTimeout(resolve, wait)))])
+      clearTimeout(timer)
+    }
     return {
       version: API_VERSION,
       generatedAt: new Date(this.now()).toISOString(),
@@ -74,10 +119,13 @@ export class Usage {
     return [...this.entries].filter(([, { running }]) => running !== null).map(([id]) => id)
   }
 
-  private refresh(id: ProviderId, entry: Entry): Promise<void> {
+  private refresh(id: ProviderId, entry: Entry, force: boolean): Promise<void> {
     if (entry.running) return entry.running
-    if (this.now() < entry.nextReadAt) return Promise.resolve()
-    entry.running = this.update(id, entry).finally(() => (entry.running = null))
+    if ((!force || entry.error?.code === "rate_limited") && this.now() < entry.nextReadAt) return Promise.resolve()
+    entry.running = this.update(id, entry).finally(() => {
+      entry.running = null
+      this.schedule()
+    })
     return entry.running
   }
 

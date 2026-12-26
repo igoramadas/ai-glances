@@ -266,6 +266,42 @@ class ServerRefreshTest {
     }
 
     @Test
+    fun `a forced server refresh follows an active cached read`() = runTest {
+        repository().connectServer(URL, "token")
+        requested.clear()
+        val gate = CompletableDeferred<Unit>()
+        val repository = repository(gate)
+        val cached = async { repository.refresh(listOf(ProviderId.CLAUDE)) }
+        runCurrent()
+        val forced = async { repository.refresh(listOf(ProviderId.ZAI), force = true) }
+        val another = async { repository.refresh(listOf(ProviderId.CLAUDE), force = true) }
+        runCurrent()
+        assertEquals(listOf("$URL/v1/usage"), requested)
+        gate.complete(Unit)
+        listOf(cached, forced, another).forEach { it.await() }
+        assertEquals(listOf("$URL/v1/usage", "$URL/v1/usage?refresh=1"), requested)
+    }
+
+    @Test
+    fun `a forced refresh of the server works before any of its providers is connected`() = runTest {
+        body = answer(provider("claude", error = "not_configured", readAt = null))
+        repository().connectServer(URL, "token")
+        assertEquals(emptySet<ProviderId>(), state.accounts.keys)
+        requested.clear()
+        val gate = CompletableDeferred<Unit>()
+        val repository = repository(gate)
+        val cached = async { repository.refreshServer() }
+        runCurrent()
+        val taps = List(3) { async { repository.refreshServer(force = true) } }
+        runCurrent()
+        gate.complete(Unit)
+        (taps + cached).forEach { it.await() }
+        assertEquals(listOf("$URL/v1/usage", "$URL/v1/usage?refresh=1"), requested)
+        repository.refreshServer()
+        assertEquals("$URL/v1/usage", requested.last())
+    }
+
+    @Test
     fun `an unreachable server keeps the last figures`() = runTest {
         val repository = repository()
         repository.connectServer(URL, "token")

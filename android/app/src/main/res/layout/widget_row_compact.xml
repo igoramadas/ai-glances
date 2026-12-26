@@ -6,13 +6,24 @@
     android:baselineAligned="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingVertical="3dp">
+    android:paddingVertical="2dp">
 
     <include
         layout="@layout/widget_avatar"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
         android:layout_marginEnd="8dp" />
+
+    <TextView
+        android:id="@+id/row_window"
+        style="@style/Widget.Detail"
+        android:layout_width="26dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:fontFamily="sans-serif-medium"
+        android:importantForAccessibility="no"
+        android:textSize="11sp"
+        android:visibility="gone" />
 
     <ProgressBar
         android:id="@+id/row_bar"

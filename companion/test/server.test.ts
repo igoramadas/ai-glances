@@ -4,10 +4,11 @@ import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
+import { setImmediate } from "node:timers/promises"
 import { ConfigError, loadConfig, newToken, parseConfig } from "../src/config.ts"
 import { isLoopback, isPrivate } from "../src/network.ts"
 import { createUsageServer } from "../src/server.ts"
-import { PROVIDER_IDS, UsageError, type ProviderId } from "../src/types.ts"
+import { PROVIDER_IDS, UsageError, type Limit, type ProviderId, type UsageResponse } from "../src/types.ts"
 import { createRead, Usage, type Read } from "../src/usage.ts"
 import { fakeFetch, fakeRun, used } from "./helpers.ts"
 
@@ -16,6 +17,51 @@ const TOKEN = newToken()
 const byId = async (usage: Usage, id: ProviderId) => (await usage.get()).providers.find((provider) => provider.id === id)!
 
 // Cache
+
+test("the background loop warms, refreshes and stops without requests", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] })
+  let reads = 0
+  const usage = new Usage(async () => [used("5h", ++reads)], 5)
+  usage.start()
+  usage.start()
+  assert.equal(reads, PROVIDER_IDS.length)
+  assert.equal((await usage.get(0)).providers[0]?.limits[0]?.usedPercent, 1)
+  t.mock.timers.tick(5 * MINUTE - 1)
+  assert.equal(reads, PROVIDER_IDS.length)
+  t.mock.timers.tick(1)
+  assert.equal(reads, 2 * PROVIDER_IDS.length)
+  await setImmediate()
+  assert.equal((await usage.get(0)).providers[0]?.limits[0]?.usedPercent, PROVIDER_IDS.length + 1)
+  usage.stop()
+  t.mock.timers.tick(5 * MINUTE)
+  assert.equal(reads, 2 * PROVIDER_IDS.length)
+})
+
+test("failed providers retry at their own deadlines without waiting for a slow read", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] })
+  const reads = new Map<ProviderId, number>()
+  const usage = new Usage(async (id) => {
+    const count = (reads.get(id) ?? 0) + 1
+    reads.set(id, count)
+    if (id === "claude") return new Promise(() => {})
+    if (count === 1 && id === "zai") throw new UsageError("unavailable", "No answer.")
+    if (count === 1 && id === "deepseek") throw new UsageError("rate_limited", "Later.", 2 * MINUTE)
+    return []
+  }, 5)
+  t.after(() => usage.stop())
+  usage.start()
+  await setImmediate()
+  t.mock.timers.tick(MINUTE - 1)
+  assert.equal(reads.get("zai"), 1)
+  t.mock.timers.tick(1)
+  assert.equal(reads.get("zai"), 2)
+  assert.equal(reads.get("deepseek"), 1)
+  await setImmediate()
+  t.mock.timers.tick(MINUTE)
+  assert.equal(reads.get("deepseek"), 2)
+  assert.equal(reads.get("chatgpt"), 1)
+  assert.equal(reads.get("claude"), 1)
+})
 
 test("a reading is kept for the cache time and shared by requests at the same time", async () => {
   let time = 1_798_000_000_000
@@ -71,6 +117,26 @@ test("a pause a provider asked for is kept", async () => {
   assert.equal(reads, 2)
 })
 
+test("a forced read respects rate-limit backoff but still reads other providers", async () => {
+  let time = 0
+  let limited = 0
+  let other = 0
+  const usage = new Usage(async (id) => {
+    if (id === "zai" && ++limited === 1) throw new UsageError("rate_limited", "Later.", MINUTE)
+    if (id === "claude") other++
+    return [used("5h", 1)]
+  }, 5, () => time)
+  await usage.get(undefined, true)
+  time = MINUTE - 1
+  const { providers } = await usage.get(undefined, true)
+  assert.equal(providers.find(({ id }) => id === "zai")?.error?.code, "rate_limited")
+  assert.equal(limited, 1)
+  assert.equal(other, 2)
+  time++
+  await usage.get(undefined, true)
+  assert.equal(limited, 2)
+})
+
 test("a slow provider doesn't hold up the answer", async () => {
   let finish = () => {}
   const read: Read = (id) => id === "claude" ? new Promise((resolve) => (finish = () => resolve([used("5h", 7)]))) : Promise.resolve([used("5h", 1)])
@@ -114,6 +180,7 @@ test("usage needs the token, health doesn't", async (t) => {
     assert.deepEqual(await response.json(), { error: "unauthorized" })
   }
   assert.equal((await get(`/v1/usage?token=${TOKEN}`)).status, 401)
+  assert.equal((await get("/v1/usage?refresh=1")).status, 401)
   assert.equal(reads, 0)
 
   const response = await get("/v1/usage", `Bearer ${TOKEN}`)
@@ -128,6 +195,64 @@ test("usage needs the token, health doesn't", async (t) => {
   assert.deepEqual(await (await get("/health")).json(), { status: "ok" })
   assert.equal((await get("/v1/usage", `Bearer ${TOKEN}`, "POST")).status, 405)
   assert.equal((await get("/v2/usage", `Bearer ${TOKEN}`)).status, 404)
+})
+
+test("normal requests use the cache even during an explicit refresh", { timeout: 5_000 }, async (t) => {
+  let reads = 0
+  const { promise: reading, resolve: started } = Promise.withResolvers<void>()
+  const { promise: result, resolve: finish } = Promise.withResolvers<Limit[]>()
+  const usage = new Usage(async (id) => {
+    if (id !== "claude") return []
+    if (++reads === 1) return [used("5h", 1)]
+    started()
+    return result
+  }, 5)
+  usage.start()
+  t.after(() => usage.stop())
+  await usage.get(0)
+  const url = await start(t, usage)
+  const get = async (query = "") => {
+    const response = await fetch(`${url}/v1/usage${query}`, { headers: { authorization: `Bearer ${TOKEN}` } })
+    assert.equal(response.status, 200)
+    return (await response.json() as UsageResponse).providers[0]
+  }
+  assert.deepEqual((await get("?refresh=0"))?.limits, [used("5h", 1)])
+  assert.equal(reads, 1)
+  const fresh = get("?refresh=1")
+  try {
+    await reading
+    assert.deepEqual((await get())?.limits, [used("5h", 1)])
+    assert.equal(reads, 2)
+  } finally {
+    finish([used("5h", 7)])
+  }
+  assert.deepEqual((await fresh)?.limits, [used("5h", 7)])
+  assert.deepEqual((await get("?refresh=true"))?.limits, [used("5h", 7)])
+  assert.equal(reads, 3)
+})
+
+test("a cached request waits for pending initial reads after other providers have finished", async (t) => {
+  const { promise, reject } = Promise.withResolvers<Limit[]>()
+  const usage = new Usage(async (id) => id === "claude" ? promise : [used("5h", 1)], 5)
+  usage.start()
+  t.after(() => usage.stop())
+  await setImmediate()
+  const cached = usage.get(0)
+  reject(new UsageError("not_configured", "No command."))
+  assert.equal((await cached).providers[0]?.error?.code, "not_configured")
+})
+
+test("a cached request only waits up to the warm-up timeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] })
+  const usage = new Usage(async (id) => id === "claude" ? new Promise(() => {}) : [used("5h", 1)], 5, Date.now, 20)
+  usage.start()
+  t.after(() => usage.stop())
+  const cached = usage.get(0)
+  await setImmediate()
+  t.mock.timers.tick(20)
+  const { providers } = await cached
+  assert.equal(providers[0]?.error?.code, "unavailable")
+  assert.deepEqual(providers[1]?.limits, [used("5h", 1)])
 })
 
 // Config

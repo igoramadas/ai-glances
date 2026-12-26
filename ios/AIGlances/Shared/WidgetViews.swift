@@ -243,20 +243,27 @@ private struct ListView: View {
     }
 
     private func rows(_ count: Int) -> some View {
-        VStack(alignment: .leading, spacing: config.listStyle == .compact ? 5 : 8) {
-            ForEach(content.prefix(count), id: \.provider) { item in
-                if config.listStyle == .compact {
-                    CompactMeterLine(config: config, item: item, palette: palette, formats: formats)
-                } else {
-                    MeterLine(config: config, item: item, meter: item.main, named: true, palette: palette, formats: formats)
+        let compact = config.listStyle == .compact
+        return VStack(alignment: .leading, spacing: compact ? 0 : 8) {
+            VStack(alignment: .leading, spacing: compact ? 4 : 8) {
+                ForEach(content.prefix(count), id: \.provider) { item in
+                    if compact {
+                        CompactMeterLine(config: config, item: item, palette: palette, formats: formats)
+                    } else {
+                        MeterLine(config: config, item: item, meter: item.main, named: true, palette: palette, formats: formats)
+                    }
                 }
             }
             Spacer(minLength: 0)
             HStack {
-                Text(footer(hidden: content.count - count)).font(.caption2).lineLimit(1).foregroundStyle(palette.textSecondary.color)
+                Text(footer(hidden: content.count - count))
+                    .font(compact ? .system(size: 10) : .caption2)
+                    .lineLimit(1)
+                    .foregroundStyle(palette.textSecondary.color)
                 Spacer(minLength: 0)
                 RefreshButton(content: content, palette: palette)
             }
+            .padding(.top, compact ? 4 : 0)
         }
     }
 
@@ -277,7 +284,12 @@ private struct CompactMeterLine: View {
     var body: some View {
         HStack(spacing: 8) {
             ProviderAvatar(info: ProviderInfo[item.provider], palette: palette, style: config.avatarStyle)
-            if let percent = item.main?.percent {
+            if let meter = item.main, let percent = meter.percent {
+                Text(formats.windowShort(meter.window))
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+                    .foregroundStyle(palette.textSecondary.color)
+                    .frame(width: 26, alignment: .leading)
                 UsageBar(percent: percent, palette: palette, height: 6, color: palette.barColor(percent, provider: item.provider))
                     .frame(minWidth: 44)
             } else {
@@ -295,12 +307,10 @@ private struct CompactMeterLine: View {
     @ViewBuilder private var detail: some View {
         if let detail = formats.compactValueOrStatus(item) {
             Text(detail).invalidatableContent()
-        } else if let meter = item.main, config.showReset, let reset = formats.reset(meter) {
-            ViewThatFits(in: .horizontal) {
-                Text(reset)
-                Text(formats.resetDay(meter) ?? reset)
-                Color.clear.frame(width: 0, height: 0)
-            }
+        } else if let meter = item.main, config.showReset {
+            Text(formats.resetDuration(meter) ?? "")
+                .minimumScaleFactor(0.8)
+                .frame(width: 38, alignment: .trailing)
         }
     }
 }

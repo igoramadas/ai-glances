@@ -28,10 +28,10 @@ class App : Application() {
     val usage by lazy { UsageRepository(store, credentials, createHttp(this), scope, isOnline = { jobs.isOnline }) }
 
     /** Refreshes [ids] and redraws every widget that shows them. */
-    suspend fun refresh(ids: Collection<ProviderId>) {
+    suspend fun refresh(ids: Collection<ProviderId>, force: Boolean = false) {
         if (ids.isEmpty()) return
         val before = store.data.first()
-        usage.refresh(ids)
+        usage.refresh(ids, force = force)
         val state = store.data.first()
         // An answer from the server is about all of its providers, and can add or remove some.
         val all = ids.any { before.accounts[it]?.fromServer == true }
@@ -42,15 +42,15 @@ class App : Application() {
         }
     }
 
-    /** Refreshes everything that is connected. */
-    suspend fun refreshAll() {
+    /** Refreshes everything that is connected. With [force], the server reads its providers again instead of using its cache. */
+    suspend fun refreshAll(force: Boolean = false) {
         val state = store.data.first()
         // Without any provider from the server, nothing else asks whether it has one now.
         if (state.server != null && state.accounts.values.none { it.fromServer }) {
-            usage.refreshServer()
+            usage.refreshServer(force)
             accountsChanged()
         }
-        refresh(state.accounts.keys)
+        refresh(state.accounts.keys, force)
     }
 
     /** Call after connecting or disconnecting a provider or the server. */

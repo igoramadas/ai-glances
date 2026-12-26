@@ -86,7 +86,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     if (connected.isNotEmpty() || state.server != null) RefreshAction(refreshing.isNotEmpty()) {
-                        app.scope.launch { app.refreshAll() }
+                        app.scope.launch { app.refreshAll(force = true) }
                     }
                 },
                 scrollBehavior = scroll,

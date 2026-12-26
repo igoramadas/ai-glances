@@ -31,6 +31,16 @@ class Formats(private val context: Context, private val now: Long = System.curre
         },
     )
 
+    fun windowShort(window: UsageWindow): String = context.getString(
+        when (window) {
+            UsageWindow.FIVE_HOUR -> R.string.window_short_five_hour
+            UsageWindow.DAILY -> R.string.window_short_daily
+            UsageWindow.WEEKLY -> R.string.window_short_weekly
+            UsageWindow.MONTHLY -> R.string.window_short_monthly
+            UsageWindow.BALANCE -> R.string.window_short_balance
+        },
+    )
+
     /** "5-hour", or what an amount means: "Used this month". */
     fun label(meter: Meter): String = when {
         meter.toolsOnly -> context.getString(R.string.window_tools, window(meter.window))
@@ -65,6 +75,11 @@ class Formats(private val context: Context, private val now: Long = System.curre
     /** "Resets 14:30", with the day when it isn't today. Null when unknown or already past. */
     fun reset(meter: Meter): String? =
         meter.resetsAt?.takeIf { it > now }?.let { context.getString(R.string.resets_at, time(it)) }
+
+    fun resetDuration(meter: Meter): String? = meter.resetsAt?.takeIf { it > now }?.let {
+        val mins = ((it - now + 59_999L) / 60_000L).coerceAtLeast(1L)
+        if (mins >= 60) "${mins / 60}h" else "${mins}m"
+    }
 
     /** A shorter [reset] for narrow places: only the day, unless that is today. */
     fun resetDay(meter: Meter): String? = meter.resetsAt?.takeIf { it > now }?.let {

@@ -13,6 +13,7 @@ actor UsageRepository {
 
     /// The server is asked for all its providers at once, under the name nil.
     private var running: [ProviderId?: Task<Void, any Error>] = [:]
+    private var forcedServer: Task<Void, any Error>?
 
     init(
         store: StateStore, credentials: any CredentialStore, http: any Http,
@@ -28,28 +29,42 @@ actor UsageRepository {
 
     /// Refreshes `ids` and returns when all are done. A provider that is already being refreshed is not asked twice; this
     /// call waits for that answer instead. One request covers all providers that come from the server.
-    func refresh(_ ids: some Sequence<ProviderId>) async throws {
+    func refresh(_ ids: some Sequence<ProviderId>, force: Bool = false) async throws {
         let accounts = try store.read().accounts
         var names = Set<ProviderId?>()
         for id in ids { names.insert(accounts[id]?.fromServer == true ? nil : id) }
-        try await start(names)
+        try await start(names, force: force)
     }
 
     /// Refreshes everything that is connected. The server is asked even when none of its providers is set up yet.
-    func refreshAll() async throws {
+    /// With `force`, it reads its providers again instead of using its cache.
+    func refreshAll(force: Bool = false) async throws {
         let state = try store.read()
         var names: Set<ProviderId?> = Set(state.accounts.filter { !$0.value.fromServer }.keys.map { $0 })
         if state.server != nil { names.insert(nil) }
-        try await start(names)
+        try await start(names, force: force)
     }
 
-    private func start(_ names: Set<ProviderId?>) async throws {
+    private func start(_ names: Set<ProviderId?>, force: Bool = false) async throws {
         let tasks = names.map { name in
+            if name == nil {
+                if let forcedServer { return forcedServer }
+                if force {
+                    let current = running[nil]
+                    let task = Task {
+                        defer { forcedServer = nil }
+                        _ = await current?.result
+                        try await askServer(force: true)
+                    }
+                    forcedServer = task
+                    return task
+                }
+            }
             if let task = running[name] { return task }
             // Not a child of the caller, so that a widget that gives up doesn't stop the others' refresh.
             let task = Task {
                 defer { running[name] = nil }
-                if let name { try await refreshOne(name) } else { try await askServer() }
+                if let name { try await refreshOne(name) } else { try await askServer(force: false) }
             }
             running[name] = task
             return task
@@ -133,7 +148,7 @@ actor UsageRepository {
         try store.update { if $0.server?.isDemo == true { $0.removeServer() } }
     }
 
-    private func askServer() async throws {
+    private func askServer(force: Bool) async throws {
         guard let server = try store.read().server else { return }
         let time = now()
         if server.isDemo {
@@ -143,7 +158,7 @@ actor UsageRepository {
         let outcome: Result<[ProviderId: ServerReading], UsageFailure>
         if let token = try credentials.get(server.keyName) {
             do {
-                outcome = .success(try await CompanionServer.fetch(server.url, token: token, now: time, http: http))
+                outcome = .success(try await CompanionServer.fetch(server.url, token: token, now: time, http: http, force: force))
             } catch let failure as UsageFailure {
                 outcome = .failure(failure)
             }

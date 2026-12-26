@@ -30,7 +30,7 @@ struct SettingsView: View {
             // Keeps lines readable on an iPad.
             .contentMargins(.horizontal, margin, for: .scrollContent)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { margin = $0 > 740 ? ($0 - 700) / 2 : nil }
-            .refreshable { await model.refresh() }
+            .refreshable { await model.refresh(force: true) }
             .navigationTitle("AI Glances")
             // A large title stays at the left edge, far from a narrower list.
             .navigationBarTitleDisplayMode(margin == nil ? .automatic : .inline)
@@ -40,7 +40,7 @@ struct SettingsView: View {
                         if model.isRefreshing {
                             ProgressView()
                         } else {
-                            Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+                            Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh(force: true) } }
                         }
                     }
                 }

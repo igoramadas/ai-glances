@@ -30,7 +30,7 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="36dp"
+            android:layout_height="28dp"
             android:layout_marginEnd="-14dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
@@ -40,7 +40,8 @@
                 style="@style/Widget.Detail"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:textSize="11sp" />
 
             <include layout="@layout/widget_refresh" />
         </LinearLayout>

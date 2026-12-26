@@ -138,6 +138,7 @@ struct DemoTests {
         // Starting it once more keeps the server too.
         _ = try await repository.connectServer(DemoServer.address, token: "")
         try await repository.refreshAll()
+        try await repository.refreshAll(force: true)
         #expect(credentials.keys.value == ["server \(url)": "token"])
         #expect(requested.value.isEmpty)
         try await repository.disconnectServer()

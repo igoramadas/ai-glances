@@ -8,6 +8,11 @@
     <string name="window_weekly">Weekly</string>
     <string name="window_monthly">Monthly</string>
     <string name="window_balance">Balance</string>
+    <string name="window_short_five_hour">5h</string>
+    <string name="window_short_daily">day</string>
+    <string name="window_short_weekly">wk</string>
+    <string name="window_short_monthly">mo</string>
+    <string name="window_short_balance">bal</string>
     <string name="window_tools">Tools, %1$s</string>
     <string name="window_scoped">%1$s · %2$s</string>
     <string name="used_this_month">Used this month</string>
