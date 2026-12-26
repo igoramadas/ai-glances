@@ -37,11 +37,12 @@ actor UsageRepository {
     }
 
     /// Refreshes everything that is connected. The server is asked even when none of its providers is set up yet.
-    func refreshAll() async throws {
+    /// With `force`, it reads its providers again instead of using its cache.
+    func refreshAll(force: Bool = false) async throws {
         let state = try store.read()
         var names: Set<ProviderId?> = Set(state.accounts.filter { !$0.value.fromServer }.keys.map { $0 })
         if state.server != nil { names.insert(nil) }
-        try await start(names)
+        try await start(names, force: force)
     }
 
     private func start(_ names: Set<ProviderId?>, force: Bool = false) async throws {

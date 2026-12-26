@@ -223,6 +223,36 @@ struct RepositoryTests {
         #expect(requested.value == ["\(url)/v1/usage?refresh=1"])
     }
 
+    @Test func refreshingEverythingByHandAsksForFreshFigures() async throws {
+        let repository = repository()
+        _ = try await repository.connectServer(url, token: "token")
+        _ = try await repository.connect(.copilot, key: "key", monthlyAllowance: nil)
+        let asked = Box(0)
+        own.value = { _ in
+            asked.change { $0 += 1 }
+            throw UsageFailure(error: .rateLimited, retryAfter: 600)
+        }
+        requested.value = []
+        try await repository.refreshAll()
+        try await repository.refreshAll(force: true)
+        #expect(requested.value == ["\(url)/v1/usage", "\(url)/v1/usage?refresh=1"])
+        // The pause a provider with its own key asked for is kept.
+        #expect(asked.value == 1)
+    }
+
+    @Test func aRefreshByHandFollowsAnActiveCachedOneOnce() async throws {
+        let repository = repository()
+        _ = try await repository.connectServer(url, token: "token")
+        requested.value = []
+        gate.value = { try? await Task.sleep(for: .milliseconds(200)) }
+        async let cached: Void = repository.refreshAll()
+        while requested.value.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+        async let first: Void = repository.refreshAll(force: true)
+        async let second: Void = repository.refreshAll(force: true)
+        _ = try await (cached, first, second)
+        #expect(requested.value == ["\(url)/v1/usage", "\(url)/v1/usage?refresh=1"])
+    }
+
     @Test func aRejectedTokenStopsThePollingAProblemOnTheServerDoesNot() async throws {
         let repository = repository()
         _ = try await repository.connectServer(url, token: "token")

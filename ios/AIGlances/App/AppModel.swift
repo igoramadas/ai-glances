@@ -30,11 +30,15 @@ final class AppModel {
     private(set) var state = AppState()
     private(set) var widgets: [PlacedWidget] = []
     private(set) var isLoaded = false
-    private(set) var isRefreshing = false
+    var isRefreshing: Bool { refreshes > 0 }
     var sheet: Sheet?
 
+    private var refreshes = 0
     private var hasStarted = false
-    private var repository: UsageRepository { AppGroup.repository }
+    private let currentRepository: () -> UsageRepository
+    private var repository: UsageRepository { currentRepository() }
+
+    init(repository: @escaping () -> UsageRepository = { AppGroup.repository }) { currentRepository = repository }
 
     /// The app came to the front. Reloads that it asks for now don't count against the widgets' budget.
     func activate() async {
@@ -68,12 +72,14 @@ final class AppModel {
         }
     }
 
-    func refresh() async {
-        guard !isRefreshing else { return }
-        isRefreshing = true
+    /// The user asks with `force`, which also counts while an automatic refresh runs: that one can bring the server's cached
+    /// figures. The repository lets repeated requests share one answer.
+    func refresh(force: Bool = false) async {
+        guard force || !isRefreshing else { return }
+        refreshes += 1
         // What went wrong is saved with each provider, which is where it is shown.
-        try? await repository.refreshAll()
-        isRefreshing = false
+        try? await repository.refreshAll(force: force)
+        refreshes -= 1
         await changed()
     }
 
