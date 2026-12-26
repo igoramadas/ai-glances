@@ -51,7 +51,7 @@ object Relay {
         } catch (_: SerializationException) {
             null
         }
-        return (root ?: unreadable()) to age
+        return (root ?: unreadable()) to age.coerceAtLeast(0)
     }
 
     /** HKDF-SHA256 without a salt, one block long. */
