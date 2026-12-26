@@ -1,0 +1,63 @@
+name: Deploy Web
+
+# Every push to master that changes the landing page deploys it to Cloudflare Workers.
+# To deploy the current master by hand, start this workflow.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "web/**"
+      - "wrangler.jsonc"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+# One deploy at a time. GitHub keeps only the newest waiting run.
+# A run on another branch fails in the gate, so it gets its own group and can't replace a waiting one.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/master' && 'deploy-web-master' || format('deploy-web-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare Workers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require master
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Only master can be deployed."
+          exit 1
+
+      - name: Checkout
+        # Current master, so a re-run of an older job cannot put stale files back on the Worker.
+        uses: actions/checkout@v6
+        with:
+          ref: master
+          persist-credentials: false
+
+      - name: Check the secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.152.0"
+          command: deploy -c wrangler.jsonc
