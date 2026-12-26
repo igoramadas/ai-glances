@@ -26,9 +26,6 @@ object Relay {
     private const val MAX_AGE_SECONDS = 60 * 60
     private val CODE = Regex("$PREFIX[A-Za-z0-9_-]{43}")
 
-    /** Whether [token] is meant as a relay code, not as a server's token. */
-    fun isCode(token: String) = token.startsWith(PREFIX)
-
     /** Whether [token] is a whole relay code. */
     fun isValid(token: String) = CODE.matches(token)
 

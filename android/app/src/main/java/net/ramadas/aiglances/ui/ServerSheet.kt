@@ -92,7 +92,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
     var addressFailed by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<UsageError?>(null) }
     var codeFailed by remember { mutableStateOf(false) }
-    var relay by remember { mutableStateOf(Relay.isCode(token) || address == Relay.URL) }
+    var relay by remember { mutableStateOf(link?.isRelay ?: (server?.isRelay == true)) }
     val url = serverUrl(address)
     val isDemo = url == DEMO_ADDRESS
     val isComplete = address.isNotBlank() && (isDemo || token.isNotBlank())
@@ -107,7 +107,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         checking = true
         // The app's scope: leaving the sheet doesn't cut the connection halfway.
         app.scope.launch {
-            val error = app.usage.connectServer(url, token.trim())
+            val error = app.usage.connectServer(url, token.trim(), relay)
             if (error == null) app.accountsChanged()
             scope.launch {
                 checking = false
@@ -120,7 +120,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
     fun paste(link: SetupLink) {
         address = link.url
         token = link.token
-        relay = Relay.isCode(link.token)
+        relay = link.isRelay
         codeFailed = false
     }
 

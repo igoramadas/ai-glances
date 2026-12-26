@@ -88,13 +88,13 @@ final class AppModel {
         await attempt { try await self.repository.connect(info.id, key: key, monthlyAllowance: allowance)?.keyProblem }
     }
 
-    func connectServer(_ url: String, token: String) async -> String? {
+    func connectServer(_ url: String, token: String, isRelay: Bool) async -> String? {
         await attempt {
-            var error = try await self.repository.connectServer(url, token: token)
+            var error = try await self.repository.connectServer(url, token: token, isRelay: isRelay)
             // While iOS asks for access to the local network, it already refuses the request that made it ask.
             for _ in 0..<5 where error == .offline && isLocal(url) {
                 try await Task.sleep(for: .seconds(2))
-                error = try await self.repository.connectServer(url, token: token)
+                error = try await self.repository.connectServer(url, token: token, isRelay: isRelay)
             }
             return error?.serverProblem(url)
         }

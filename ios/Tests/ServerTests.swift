@@ -23,7 +23,7 @@ struct CompanionServerTests {
     private let now = date("2026-12-23T13:00:00Z")
 
     private func read(_ body: String, status: Int = 200) async throws -> [ProviderId: ServerReading] {
-        try await CompanionServer.fetch(url, token: "token", now: now, http: StubHttp { asked, headers, _ in
+        try await CompanionServer.fetch(url, token: "token", isRelay: false, now: now, http: StubHttp { asked, headers, _ in
             #expect(asked == "\(url)/v1/usage")
             #expect(headers["Authorization"] == "Bearer token")
             return HttpResult(status, body)
@@ -98,6 +98,7 @@ struct ServerAddressTests {
         let link = SetupLink("aiglances://server?url=http%3A%2F%2F192.168.1.20%3A8377&token=abc_DEF-123")
         #expect(link?.url == url)
         #expect(link?.token == "abc_DEF-123")
+        #expect(link?.isRelay == false)
         for text in [
             "aiglances://server", "aiglances://server?url=a", "aiglances://provider/zai?url=a&token=b", "https://server?url=a&token=b", "%",
             "aiglances://server?url=%zz&token=a", "",

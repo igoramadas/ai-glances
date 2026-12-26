@@ -1,7 +1,7 @@
 import { createRun } from "./command.ts"
 import { configFolder, ConfigError, loadConfig, readRelay, saveRelay, type Config } from "./config.ts"
 import { readDemo } from "./demo.ts"
-import { httpUrl, isLoopback, isPrivate, localAddresses } from "./network.ts"
+import { httpUrl, isLoopback, isPrivate, localAddresses, setupLink } from "./network.ts"
 import { canUpload, forget, newRelayCode, RelayPusher } from "./relay.ts"
 import { createUsageServer } from "./server.ts"
 import type { Limit } from "./types.ts"
@@ -61,7 +61,7 @@ function address(config: Config): string {
 /** The only place that shows the token, because someone at the terminal asked for it. */
 async function link(config: Config): Promise<void> {
   const url = address(config)
-  await showCode(url, config.token)
+  await showCode(setupLink(url, config.token))
   console.log(`\nAddress  ${url}\nToken    ${config.token}\n`)
   console.log("Scan the code with the phone's camera, or type both into AI Glances. Anyone with the token can read your usage.")
   if (isLoopback(new URL(url).hostname)) {
@@ -69,9 +69,9 @@ async function link(config: Config): Promise<void> {
   }
 }
 
-async function showCode(url: string, token: string): Promise<void> {
+async function showCode(link: string): Promise<void> {
   const { renderUnicodeCompact } = await import("uqr")
-  const code = renderUnicodeCompact(`aiglances://server?${new URLSearchParams({ url, token })}`, { border: 2 })
+  const code = renderUnicodeCompact(link, { border: 2 })
   // White on black, whatever the terminal's colors: some cameras can't read an inverted code.
   console.log(code.split("\n").map((line) => `\x1b[97;40m${line}\x1b[0m`).join("\n"))
 }
@@ -84,7 +84,7 @@ async function relay(config: Config): Promise<void> {
     settings = (await loadConfig(folder)).relay!
     console.log("The relay is on. Restart the server if it is running.\n")
   }
-  await showCode(settings.url, settings.code)
+  await showCode(setupLink(settings.url, settings.code, "relay"))
   console.log(`\nRelay       ${settings.url}\nRelay code  ${settings.code}\n`)
   console.log("Scan the code with the phone's camera, or choose the relay in AI Glances and type the code.")
   console.log("Anyone with the code can read your usage.")

@@ -91,6 +91,8 @@ data class Server(
     val error: UsageError? = null,
     /** Providers that aren't set up on the server, with its reason. */
     val missing: Map<ProviderId, String> = emptyMap(),
+    /** [url] is the relay, and the token is a relay code. */
+    val isRelay: Boolean = false,
 ) {
     val isDemo: Boolean get() = url == DEMO_ADDRESS
 }

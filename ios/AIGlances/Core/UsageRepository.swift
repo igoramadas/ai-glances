@@ -109,20 +109,21 @@ actor UsageRepository {
     }
 
     /// Checks the server at `url` and saves it only when it answers. Returns what went wrong, or nil. The demo needs no
-    /// `token` and no connection.
-    func connectServer(_ url: String, token: String) async throws -> UsageError? {
+    /// `token` and no connection. With `isRelay`, `token` is a relay code.
+    func connectServer(_ url: String, token: String, isRelay: Bool = false) async throws -> UsageError? {
         let time = now()
         if url == DemoServer.address {
             try store.update { $0.startDemo(at: time) }
             return nil
         }
+        // Our relay's address is never a server's own, and a relay code must not be sent there.
+        let server = Server(url: url, connectedAt: time, isRelay: isRelay || url == Relay.url)
         let readings: [ProviderId: ServerReading]
         do {
-            readings = try await CompanionServer.fetch(url, token: token, now: time, http: http)
+            readings = try await CompanionServer.fetch(url, token: token, isRelay: server.isRelay, now: time, http: http)
         } catch let failure as UsageFailure {
             return failure.error
         }
-        let server = Server(url: url, connectedAt: time)
         let state = try store.read()
         for old in [state.server, state.paused?.server].compactMap({ $0 }) where !old.isDemo && old.keyName != server.keyName {
             try credentials.remove(old.keyName)
@@ -132,14 +133,14 @@ actor UsageRepository {
             // The demo's figures are no last figures of this server.
             if $0.server?.isDemo == true { $0.removeServer() }
             $0.server = server
-            $0.take(readings, at: time, fetchedAt: fetchedAt(token, readings))
+            $0.take(readings, at: time, fetchedAt: fetchedAt(server, readings))
         }
         return nil
     }
 
     /// The relay's answer is as old as its upload, which the newest reading is closest to. Nil means now.
-    private func fetchedAt(_ token: String, _ readings: [ProviderId: ServerReading]) -> Date? {
-        Relay.isCode(token) ? readings.values.compactMap(\.readAt).max() : nil
+    private func fetchedAt(_ server: Server, _ readings: [ProviderId: ServerReading]) -> Date? {
+        server.isRelay ? readings.values.compactMap(\.readAt).max() : nil
     }
 
     /// Deletes the server's token. The demo has none: when it ends, the server from before is connected again.
@@ -163,8 +164,10 @@ actor UsageRepository {
         let outcome: Result<([ProviderId: ServerReading], Date?), UsageFailure>
         if let token = try credentials.get(server.keyName) {
             do {
-                let readings = try await CompanionServer.fetch(server.url, token: token, now: time, http: http, force: force)
-                outcome = .success((readings, fetchedAt(token, readings)))
+                let readings = try await CompanionServer.fetch(
+                    server.url, token: token, isRelay: server.isRelay, now: time, http: http, force: force
+                )
+                outcome = .success((readings, fetchedAt(server, readings)))
             } catch let failure as UsageFailure {
                 outcome = .failure(failure)
             }

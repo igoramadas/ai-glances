@@ -13,9 +13,6 @@ enum Relay {
     /// A computer that is running uploads at least every 15 minutes.
     private static let maxAge: Double = 60 * 60
 
-    /// Whether `token` is meant as a relay code, not as a server's token.
-    static func isCode(_ token: String) -> Bool { token.hasPrefix(prefix) }
-
     /// Whether `token` is a whole relay code.
     static func isValid(_ token: String) -> Bool { secret(token) != nil }
 
@@ -41,7 +38,7 @@ enum Relay {
     }
 
     private static func secret(_ code: String) -> SymmetricKey? {
-        guard isCode(code), code.count == prefix.count + 43, let bytes = data(String(code.dropFirst(prefix.count))), bytes.count == 32
+        guard code.hasPrefix(prefix), code.count == prefix.count + 43, let bytes = data(String(code.dropFirst(prefix.count))), bytes.count == 32
         else { return nil }
         return SymmetricKey(data: bytes)
     }

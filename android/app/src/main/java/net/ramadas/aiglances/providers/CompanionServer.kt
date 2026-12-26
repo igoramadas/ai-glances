@@ -49,11 +49,11 @@ object CompanionServer {
     )
 
     /**
-     * One request for all providers. Those this version doesn't know are left out. With a relay code as [token], [url] is
-     * the relay, which has no way to ask the computer for fresh figures.
+     * One request for all providers. Those this version doesn't know are left out. With [isRelay], [url] is the relay and
+     * [token] a relay code. The relay has no way to ask the computer for fresh figures.
      */
-    suspend fun fetch(url: String, token: String, now: Long, http: Http, force: Boolean = false): Map<ProviderId, ServerReading> {
-        val (root, age) = if (Relay.isCode(token)) {
+    suspend fun fetch(url: String, token: String, isRelay: Boolean, now: Long, http: Http, force: Boolean = false): Map<ProviderId, ServerReading> {
+        val (root, age) = if (isRelay) {
             Relay.fetch(url, token, http)
         } else {
             http.getJson("$url/v1/usage${if (force) "?refresh=1" else ""}", token) to 0L

@@ -6,12 +6,14 @@ import Darwin
 import Glibc
 #endif
 
-/// What `npm run link` puts in its QR code: `aiglances://server?url=…&token=…`.
+/// What `npm run link` puts in its QR code: `aiglances://server?url=…&token=…`. The one of `npm run relay` ends with
+/// `&mode=relay` and has the relay code as its token.
 struct SetupLink: Equatable {
     static let scheme = "aiglances"
 
     var url: String
     var token: String
+    var isRelay: Bool
 
     init?(_ text: String) {
         guard
@@ -24,6 +26,12 @@ struct SetupLink: Equatable {
             return raw?.removingPercentEncoding.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
         }
         guard let url = value("url"), let token = value("token") else { return nil }
+        switch link.percentEncodedQueryItems?.first(where: { $0.name == "mode" }).map({ $0.value ?? "" }) {
+        case nil: isRelay = false
+        case "relay": isRelay = true
+        // From a newer server: the token must not be sent in a way it isn't meant for.
+        default: return nil
+        }
         self.url = url
         self.token = token
     }

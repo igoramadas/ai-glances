@@ -61,7 +61,7 @@ struct ServerView: View {
         .onChange(of: link, initial: true) {
             address = link?.url ?? server?.url ?? ""
             token = link?.token ?? ""
-            isRelay = Relay.isCode(token) || address == Relay.url
+            isRelay = link?.isRelay ?? server?.isRelay ?? false
             isEditing = server == nil || link != nil || server?.error == .signIn
             problem = nil
         }
@@ -148,7 +148,7 @@ struct ServerView: View {
     private func paste(_ pasted: SetupLink) {
         address = pasted.url
         token = pasted.token
-        isRelay = Relay.isCode(token)
+        isRelay = pasted.isRelay
     }
 
     private var leaveDemo: some View {
@@ -195,7 +195,7 @@ struct ServerView: View {
         problem = nil
         isBusy = true
         Task {
-            problem = await model.connectServer(url, token: token.trimmingCharacters(in: .whitespacesAndNewlines))
+            problem = await model.connectServer(url, token: token.trimmingCharacters(in: .whitespacesAndNewlines), isRelay: isRelay)
             isBusy = false
             if problem == nil { dismiss() }
         }

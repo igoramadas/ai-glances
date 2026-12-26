@@ -22,10 +22,12 @@ enum CompanionServer {
         "5h": .fiveHour, "daily": .daily, "weekly": .weekly, "monthly": .monthly, "balance": .balance,
     ]
 
-    /// One request for all providers. Those this version doesn't know are left out. With a relay code as `token`, `url` is
-    /// the relay, which has no way to ask the computer for fresh figures.
-    static func fetch(_ url: String, token: String, now: Date, http: any Http, force: Bool = false) async throws -> [ProviderId: ServerReading] {
-        let (root, age) = if Relay.isCode(token) {
+    /// One request for all providers. Those this version doesn't know are left out. With `isRelay`, `url` is the relay and
+    /// `token` a relay code. The relay has no way to ask the computer for fresh figures.
+    static func fetch(
+        _ url: String, token: String, isRelay: Bool, now: Date, http: any Http, force: Bool = false
+    ) async throws -> [ProviderId: ServerReading] {
+        let (root, age) = if isRelay {
             try await Relay.fetch(url, code: token, http: http)
         } else {
             (try await http.getJson("\(url)/v1/usage\(force ? "?refresh=1" : "")", key: token), 0.0)

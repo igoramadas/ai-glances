@@ -29,6 +29,10 @@ export const localAddresses = (): string[] =>
 
 export const httpUrl = (host: string, port: number): string => `http://${isIP(host) === 6 ? `[${host}]` : host}:${port}`
 
+/** What the QR codes contain. Without [mode], it is the server's own address and token. */
+export const setupLink = (url: string, token: string, mode?: "relay"): string =>
+  `aiglances://server?${new URLSearchParams({ url, token, ...(mode && { mode }) })}`
+
 /**
  * Who sent a request. A proxy adds the address it got the request from at the end of X-Forwarded-For, and whatever came
  * before that can be made up, so the last public address counts. If that isn't an address, the proxy's own one does. The

@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { ConfigError, loadConfig, newToken, parseConfig, readRelay, saveRelay } from "../src/config.ts"
 import type { Fetch } from "../src/http.ts"
+import { setupLink } from "../src/network.ts"
 import { canUpload, HEARTBEAT, newRelayCode, RELAY_URL, relayKeys, RelayPusher, seal, type RelaySettings } from "../src/relay.ts"
 import { Usage } from "../src/usage.ts"
 import { used } from "./helpers.ts"
@@ -155,6 +156,12 @@ test("the demo uploads only to a relay on this computer", () => {
     assert.equal(upload(url, false), true, url)
   }
   for (const url of ["http://localhost:8787", "http://127.0.0.1:8787", "http://[::1]:8787"]) assert.equal(upload(url, true), true, url)
+})
+
+test("only the relay's link names its mode, whatever the token looks like", () => {
+  // Released apps read this one.
+  assert.equal(setupLink("http://192.168.1.20:8377", CODE), `aiglances://server?url=http%3A%2F%2F192.168.1.20%3A8377&token=${CODE}`)
+  assert.equal(setupLink(RELAY_URL, CODE, "relay"), `aiglances://server?url=${encodeURIComponent(RELAY_URL)}&token=${CODE}&mode=relay`)
 })
 
 test("the relay is off unless set, and needs HTTPS outside private networks", async (t) => {
