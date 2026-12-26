@@ -165,6 +165,11 @@
     <string name="bar_color_provider">Provider</string>
     <string name="color_provider_default">Default</string>
     <string name="setting_theme">Theme</string>
+    <string name="setting_border">Border</string>
+    <string name="border_none">None</string>
+    <string name="setting_avatar">Provider icon</string>
+    <string name="avatar_logo">Logo</string>
+    <string name="avatar_initials">Initials</string>
     <string name="theme_material">Material</string>
     <string name="theme_glass">Glass</string>
     <string name="setting_background">Background</string>

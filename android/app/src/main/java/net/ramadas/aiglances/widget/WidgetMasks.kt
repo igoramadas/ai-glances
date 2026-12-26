@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  *
  * Like [pieMask] it only has an alpha channel, a quarter of the memory of a full bitmap; the view tints it.
  */
-fun glassOverlay(resources: Resources, size: SizeF): Bitmap {
+fun glassOverlay(resources: Resources, size: SizeF, rim: Boolean): Bitmap {
     fun px(dp: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics)
     val width = px(size.width).coerceAtLeast(1f)
     val height = px(size.height).coerceAtLeast(1f)
@@ -40,6 +40,8 @@ fun glassOverlay(resources: Resources, size: SizeF): Bitmap {
         Shader.TileMode.CLAMP,
     )
     canvas.drawRoundRect(RectF(0f, 0f, width, height), radius, radius, paint)
+
+    if (!rim) return bitmap
 
     val stroke = px(1.25f)
     paint.style = Paint.Style.STROKE
