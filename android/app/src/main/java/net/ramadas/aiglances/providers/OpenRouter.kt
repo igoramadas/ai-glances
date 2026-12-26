@@ -28,13 +28,14 @@ object OpenRouter : UsageAdapter {
         if (lifetime != null) return UsageReport(listOf(Meter(UsageWindow.BALANCE, amount = Amount(lifetime, "USD"))))
 
         val cap = data.number("limit")
-        val remaining = data.number("limit_remaining")
-        if (cap != null && remaining != null) {
+        val remaining = if (cap == 0.0) 0.0 else data.number("limit_remaining")
+        if (cap != null && cap >= 0 && remaining != null) {
             if (data["limit_reset"] == JsonNull) {
                 return UsageReport(listOf(Meter(UsageWindow.BALANCE, amount = Amount(remaining, "USD"))))
             }
             val window = windows[data.text("limit_reset")]
-            if (window != null) used(window, cap, cap - remaining)?.let { return UsageReport(listOf(it)) }
+            val spend = if (cap == 0.0) data.number("spend_usd") ?: 0.0 else cap - remaining
+            if (window != null) used(window, cap, spend)?.let { return UsageReport(listOf(it)) }
         }
         val monthly = data.number("usage_monthly") ?: unreadable()
         return UsageReport(listOf(Meter(UsageWindow.MONTHLY, amount = Amount(monthly, "USD", isUsed = true))))
@@ -45,20 +46,20 @@ object OpenRouter : UsageAdapter {
     private fun lifetimeRemaining(raw: JsonObject): Double? {
         val cap = raw.number("limit_usd") ?: return null
         if (raw["reset_interval"] != JsonNull || cap < 0) return null
-        return raw.number("remaining_usd")
+        return if (cap == 0.0) 0.0 else raw.number("remaining_usd")
     }
 
     private fun budget(raw: JsonObject): Budget? {
         val window = windows[raw.text("reset_interval")] ?: return null
         val cap = raw.number("limit_usd") ?: return null
-        val spend = raw.number("spend_usd") ?: return null
+        val spend = raw.number("spend_usd") ?: if (cap == 0.0) 0.0 else return null
         val meter = used(window, cap, spend, raw["resets_at"].asInstant()) ?: return null
         return Budget(meter, raw.number("remaining_usd") ?: cap - spend)
     }
 
     private fun used(window: UsageWindow, cap: Double, spend: Double, resetsAt: Long? = null): Meter? {
-        if (cap <= 0) return null
-        val percent = (spend / cap * 100).takeIf { it.isFinite() } ?: return null
+        if (cap < 0) return null
+        val percent = if (cap == 0.0) 100.0 else (spend / cap * 100).takeIf { it.isFinite() } ?: return null
         return Meter(window, percent, Amount(spend, "USD", isUsed = true), resetsAt)
     }
 }

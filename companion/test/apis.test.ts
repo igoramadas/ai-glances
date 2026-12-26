@@ -32,7 +32,7 @@ test("openrouter keeps the tightest recurring budget per window", async () => {
   ]
   assert.deepEqual(await openRouter({ budgets }), [
     limit("daily", { usedPercent: 50, amount: usd(5), resetsAt: reset }),
-    limit("weekly", { usedPercent: 30, amount: usd(3) }),
+    limit("weekly", { usedPercent: 100, amount: usd(0) }),
     limit("monthly", { usedPercent: 75, amount: usd(75) }),
   ])
 })
@@ -45,7 +45,7 @@ test("openrouter falls back to the effective budget, key limit, balance or month
   assert.deepEqual(await openRouter({ limit: 20, limit_remaining: 15, limit_reset: null }),
     [limit("balance", { amount: usd(15, "left") })])
   assert.deepEqual(await openRouter({ limit: null, usage_monthly: 0 }), [limit("monthly", { amount: usd(0) })])
-  await assert.rejects(openRouter({ budgets: [budget("daily", 0, 0)] }), failsWith("unreadable"))
+  await assert.rejects(openRouter({ budgets: [budget("daily", -1, 0)] }), failsWith("unreadable"))
   await assert.rejects(openRouter({}, 401), failsWith("sign_in"))
 })
 
@@ -58,6 +58,19 @@ test("openrouter reports the tightest lifetime balance only without a recurring 
   assert.deepEqual(await openRouter({ limit: 5, limit_remaining: -2, limit_reset: null }), balance(-2))
   assert.deepEqual(await openRouter({ budgets: [...budgets, budget("weekly", 10, 3)], effective_budget }),
     [limit("weekly", { usedPercent: 30, amount: usd(3) })])
+})
+
+test("openrouter reports zero-dollar caps as exhausted", async () => {
+  assert.deepEqual(await openRouter({ effective_budget: budget("daily", 0, 4) }),
+    [limit("daily", { usedPercent: 100, amount: usd(4) })])
+  assert.deepEqual(await openRouter({ budgets: [{ reset_interval: "monthly", limit_usd: 0 }] }),
+    [limit("monthly", { usedPercent: 100, amount: usd(0) })])
+  assert.deepEqual(await openRouter({ limit: 0, limit_reset: "daily" }),
+    [limit("daily", { usedPercent: 100, amount: usd(0) })])
+  const balance = [limit("balance", { amount: usd(0, "left") })]
+  assert.deepEqual(await openRouter({ budgets: [{ reset_interval: null, limit_usd: 0, remaining_usd: -3 }] }), balance)
+  assert.deepEqual(await openRouter({ limit: 0, limit_reset: null, limit_remaining: 10 }), balance)
+  await assert.rejects(openRouter({ limit: -1, limit_reset: null, limit_remaining: 0 }), failsWith("unreadable"))
 })
 
 test("opencode go reports the windows it got", async () => {

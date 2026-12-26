@@ -40,7 +40,7 @@ struct AdaptersTests {
             """)
         #expect(meters == [
             Meter(window: .daily, percent: 50, amount: Amount(value: 5, currency: "USD", isUsed: true), resetsAt: date("2026-12-24T00:00:00Z")),
-            Meter(window: .weekly, percent: 30, amount: Amount(value: 3, currency: "USD", isUsed: true)),
+            Meter(window: .weekly, percent: 100, amount: Amount(value: 0, currency: "USD", isUsed: true)),
             Meter(window: .monthly, percent: 75, amount: Amount(value: 75, currency: "USD", isUsed: true)),
         ])
     }
@@ -68,6 +68,20 @@ struct AdaptersTests {
         #expect(try await openRouter(
             #"{"budgets":[\#(budgets),{"reset_interval":"weekly","limit_usd":10,"spend_usd":3}],"effective_budget":\#(effective)}"#
         ) == [Meter(window: .weekly, percent: 30, amount: Amount(value: 3, currency: "USD", isUsed: true))])
+    }
+
+    @Test func openRouterReportsZeroDollarCapsAsExhausted() async throws {
+        func exhausted(_ window: UsageWindow, _ value: Double) -> [Meter] {
+            [Meter(window: window, percent: 100, amount: Amount(value: value, currency: "USD", isUsed: true))]
+        }
+        #expect(try await openRouter(#"{"effective_budget":{"reset_interval":"daily","limit_usd":0,"spend_usd":4}}"#) ==
+            exhausted(.daily, 4))
+        #expect(try await openRouter(#"{"budgets":[{"reset_interval":"monthly","limit_usd":0}]}"#) == exhausted(.monthly, 0))
+        #expect(try await openRouter(#"{"limit":0,"limit_reset":"daily"}"#) == exhausted(.daily, 0))
+        let balance = [Meter(window: .balance, amount: Amount(value: 0, currency: "USD"))]
+        #expect(try await openRouter(#"{"budgets":[{"reset_interval":null,"limit_usd":0,"remaining_usd":-3}]}"#) == balance)
+        #expect(try await openRouter(#"{"limit":0,"limit_reset":null,"limit_remaining":10}"#) == balance)
+        #expect(await failure { _ = try await openRouter(#"{"limit":-1,"limit_reset":null,"limit_remaining":0}"#) } == .unreadable)
     }
 
     // OpenCode Go: https://opencode.ai/docs/go/

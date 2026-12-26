@@ -11,9 +11,9 @@ const usd = (value: number, kind: "used" | "left" = "used"): NonNullable<Limit["
 function budget(raw: Json) {
   const window = period(raw.reset_interval)
   const cap = number(raw.limit_usd)
-  const spend = number(raw.spend_usd)
-  if (!window || cap === null || cap <= 0 || spend === null) return null
-  const percent = spend / cap * 100
+  const spend = number(raw.spend_usd) ?? (cap === 0 ? 0 : null)
+  if (!window || cap === null || cap < 0 || spend === null) return null
+  const percent = cap === 0 ? 100 : spend / cap * 100
   if (!Number.isFinite(percent)) return null
   return { window, percent, remaining: number(raw.remaining_usd) ?? cap - spend, spend, resetsAt: time(raw.resets_at) }
 }
@@ -21,7 +21,8 @@ function budget(raw: Json) {
 /** Reads the reported balance for a budget that never resets. */
 function lifetimeRemaining(raw: Json): number | null {
   const cap = number(raw.limit_usd)
-  return raw.reset_interval === null && cap !== null && cap >= 0 ? number(raw.remaining_usd) : null
+  if (raw.reset_interval !== null || cap === null || cap < 0) return null
+  return cap === 0 ? 0 : number(raw.remaining_usd)
 }
 
 /** Official: https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key. */
@@ -45,13 +46,13 @@ export const readOpenRouter: ApiReader = async (fetch, { key }) => {
   if (lifetime !== undefined) return [limit("balance", { amount: usd(lifetime, "left") })]
 
   const cap = number(data.limit)
-  const remaining = number(data.limit_remaining)
-  if (cap !== null && remaining !== null) {
+  const remaining = cap === 0 ? 0 : number(data.limit_remaining)
+  if (cap !== null && cap >= 0 && remaining !== null) {
     if (data.limit_reset === null) return [limit("balance", { amount: usd(remaining, "left") })]
     const window = period(data.limit_reset)
-    const spend = cap - remaining
-    const percent = spend / cap * 100
-    if (window && cap > 0 && Number.isFinite(percent)) return [limit(window, { usedPercent: percent, amount: usd(spend) })]
+    const spend = cap === 0 ? number(data.spend_usd) ?? 0 : cap - remaining
+    const percent = cap === 0 ? 100 : spend / cap * 100
+    if (window && Number.isFinite(percent)) return [limit(window, { usedPercent: percent, amount: usd(spend) })]
   }
   const monthly = number(data.usage_monthly)
   return monthly === null ? unreadable() : [limit("monthly", { amount: usd(monthly) })]

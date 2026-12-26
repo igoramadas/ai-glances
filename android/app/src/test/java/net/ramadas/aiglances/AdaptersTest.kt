@@ -72,7 +72,7 @@ class AdaptersTest {
         assertEquals(
             listOf(
                 Meter(UsageWindow.DAILY, 50.0, Amount(5.0, "USD", isUsed = true), millis("2026-12-24T00:00:00Z")),
-                Meter(UsageWindow.WEEKLY, 30.0, Amount(3.0, "USD", isUsed = true)),
+                Meter(UsageWindow.WEEKLY, 100.0, Amount(0.0, "USD", isUsed = true)),
                 Meter(UsageWindow.MONTHLY, 75.0, Amount(75.0, "USD", isUsed = true)),
             ),
             meters,
@@ -103,6 +103,20 @@ class AdaptersTest {
         assertEquals(balance(-2.0), openRouter("""{"limit":5,"limit_remaining":-2,"limit_reset":null}"""))
         assertEquals(listOf(Meter(UsageWindow.WEEKLY, 30.0, Amount(3.0, "USD", isUsed = true))),
             openRouter("""{"budgets":[$budgets,{"reset_interval":"weekly","limit_usd":10,"spend_usd":3}],"effective_budget":$effective}"""))
+    }
+
+    @Test
+    fun `openrouter reports zero-dollar caps as exhausted`() {
+        fun exhausted(window: UsageWindow, value: Double) = listOf(Meter(window, 100.0, Amount(value, "USD", isUsed = true)))
+        assertEquals(exhausted(UsageWindow.DAILY, 4.0),
+            openRouter("""{"effective_budget":{"reset_interval":"daily","limit_usd":0,"spend_usd":4}}"""))
+        assertEquals(exhausted(UsageWindow.MONTHLY, 0.0),
+            openRouter("""{"budgets":[{"reset_interval":"monthly","limit_usd":0}]}"""))
+        assertEquals(exhausted(UsageWindow.DAILY, 0.0), openRouter("""{"limit":0,"limit_reset":"daily"}"""))
+        val balance = listOf(Meter(UsageWindow.BALANCE, amount = Amount(0.0, "USD")))
+        assertEquals(balance, openRouter("""{"budgets":[{"reset_interval":null,"limit_usd":0,"remaining_usd":-3}]}"""))
+        assertEquals(balance, openRouter("""{"limit":0,"limit_reset":null,"limit_remaining":10}"""))
+        assertEquals(UsageError.UNREADABLE, failure { openRouter("""{"limit":-1,"limit_reset":null,"limit_remaining":0}""") })
     }
 
     // OpenCode Go: https://opencode.ai/docs/go/

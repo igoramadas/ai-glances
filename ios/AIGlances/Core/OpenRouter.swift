@@ -22,12 +22,14 @@ enum OpenRouter {
             return UsageReport(meters: [Meter(window: .balance, amount: Amount(value: lifetime, currency: "USD"))])
         }
 
-        if let cap = data.number("limit"), let remaining = data.number("limit_remaining") {
+        if let cap = data.number("limit"), cap >= 0,
+           let remaining = cap == 0 ? 0 : data.number("limit_remaining") {
             if data["limit_reset"] == .null {
                 return UsageReport(meters: [Meter(window: .balance, amount: Amount(value: remaining, currency: "USD"))])
             }
+            let spend = cap == 0 ? data.number("spend_usd") ?? 0 : cap - remaining
             if let window = data.text("limit_reset").flatMap({ windows[$0] }),
-               let meter = used(window, cap: cap, spend: cap - remaining) {
+               let meter = used(window, cap: cap, spend: spend) {
                 return UsageReport(meters: [meter])
             }
         }
@@ -37,20 +39,20 @@ enum OpenRouter {
 
     private static func lifetimeRemaining(_ raw: JSONValue) -> Double? {
         guard raw["reset_interval"] == .null, let cap = raw.number("limit_usd"), cap >= 0 else { return nil }
-        return raw.number("remaining_usd")
+        return cap == 0 ? 0 : raw.number("remaining_usd")
     }
 
     private static func budget(_ raw: JSONValue) -> (meter: Meter, percent: Double, remaining: Double)? {
         guard let window = raw.text("reset_interval").flatMap({ windows[$0] }),
-              let cap = raw.number("limit_usd"), let spend = raw.number("spend_usd"),
+              let cap = raw.number("limit_usd"), let spend = raw.number("spend_usd") ?? (cap == 0 ? 0 : nil),
               let meter = used(window, cap: cap, spend: spend, resetsAt: raw.date("resets_at")), let percent = meter.percent
         else { return nil }
         return (meter, percent, raw.number("remaining_usd") ?? (cap - spend))
     }
 
     private static func used(_ window: UsageWindow, cap: Double, spend: Double, resetsAt: Date? = nil) -> Meter? {
-        guard cap > 0 else { return nil }
-        let percent = spend / cap * 100
+        guard cap >= 0 else { return nil }
+        let percent = cap == 0 ? 100 : spend / cap * 100
         guard percent.isFinite else { return nil }
         return Meter(window: window, percent: percent, amount: dollarsUsed(spend), resetsAt: resetsAt)
     }
