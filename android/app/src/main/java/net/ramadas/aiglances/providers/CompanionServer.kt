@@ -48,16 +48,22 @@ object CompanionServer {
         "balance" to UsageWindow.BALANCE,
     )
 
-    /** One request for all providers. Those this version doesn't know are left out. */
-    suspend fun fetch(url: String, token: String, now: Long, http: Http, force: Boolean = false): Map<ProviderId, ServerReading> {
-        val query = if (force) "?refresh=1" else ""
-        val root = http.getJson("$url/v1/usage$query", token)
+    /**
+     * One request for all providers. Those this version doesn't know are left out. With [isRelay], [url] is the relay and
+     * [token] a relay code. The relay has no way to ask the computer for fresh figures.
+     */
+    suspend fun fetch(url: String, token: String, isRelay: Boolean, now: Long, http: Http, force: Boolean = false): Map<ProviderId, ServerReading> {
+        val (root, age) = if (isRelay) {
+            Relay.fetch(url, token, http)
+        } else {
+            http.getJson("$url/v1/usage${if (force) "?refresh=1" else ""}", token) to 0L
+        }
         if (root.number("version") != VERSION) unreadable()
         val generatedAt = root["generatedAt"].asInstant() ?: unreadable()
         return (root.array("providers") ?: unreadable()).filterIsInstance<JsonObject>().mapNotNull { provider ->
             val id = IDS[provider.text("id")] ?: return@mapNotNull null
             // The server's clock may be off, so only the age of a reading counts.
-            val readAt = provider["readAt"].asInstant()?.let { now - (generatedAt - it).coerceAtLeast(0) }
+            val readAt = provider["readAt"].asInstant()?.let { now - age * 1000 - (generatedAt - it).coerceAtLeast(0) }
             id to reading(provider, readAt)
         }.toMap()
     }

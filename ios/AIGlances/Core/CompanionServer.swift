@@ -22,17 +22,23 @@ enum CompanionServer {
         "5h": .fiveHour, "daily": .daily, "weekly": .weekly, "monthly": .monthly, "balance": .balance,
     ]
 
-    /// One request for all providers. Those this version doesn't know are left out.
-    static func fetch(_ url: String, token: String, now: Date, http: any Http, force: Bool = false) async throws -> [ProviderId: ServerReading] {
-        let query = force ? "?refresh=1" : ""
-        let root = try await http.getJson("\(url)/v1/usage\(query)", key: token)
+    /// One request for all providers. Those this version doesn't know are left out. With `isRelay`, `url` is the relay and
+    /// `token` a relay code. The relay has no way to ask the computer for fresh figures.
+    static func fetch(
+        _ url: String, token: String, isRelay: Bool, now: Date, http: any Http, force: Bool = false
+    ) async throws -> [ProviderId: ServerReading] {
+        let (root, age) = if isRelay {
+            try await Relay.fetch(url, code: token, http: http)
+        } else {
+            (try await http.getJson("\(url)/v1/usage\(force ? "?refresh=1" : "")", key: token), 0.0)
+        }
         guard root.number("version") == 1, let generatedAt = root.date("generatedAt"), let providers = root.objects("providers")
         else { throw UsageFailure(error: .unreadable) }
         var readings: [ProviderId: ServerReading] = [:]
         for provider in providers {
             guard let id = provider.text("id").flatMap({ ids[$0] }) else { continue }
             // The server's clock may be off, so only the age of a reading counts.
-            let readAt = provider.date("readAt").map { now - max(0, generatedAt.timeIntervalSince($0)) }
+            let readAt = provider.date("readAt").map { now - age - max(0, generatedAt.timeIntervalSince($0)) }
             readings[id] = reading(provider, readAt)
         }
         return readings

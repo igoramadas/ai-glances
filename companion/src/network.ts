@@ -17,8 +17,8 @@ export const isPrivate = (address: string): boolean => {
 }
 
 export const isLoopback = (host: string): boolean => {
-  const name = host.replace(/^\[|\]$/g, "")
-  return name === "localhost" || name === "::1" || name.startsWith("127.")
+  const name = host.replace(/^\[|\]$/g, "").toLowerCase()
+  return name === "localhost" || name === "::1" || (isIP(name) === 4 && name.startsWith("127."))
 }
 
 /** This computer's private addresses that others can reach. */
@@ -28,6 +28,10 @@ export const localAddresses = (): string[] =>
     .map((address) => address!.address)
 
 export const httpUrl = (host: string, port: number): string => `http://${isIP(host) === 6 ? `[${host}]` : host}:${port}`
+
+/** What the QR codes contain. Without [mode], it is the server's own address and token. */
+export const setupLink = (url: string, token: string, mode?: "relay"): string =>
+  `aiglances://server?${new URLSearchParams({ url, token, ...(mode && { mode }) })}`
 
 /**
  * Who sent a request. A proxy adds the address it got the request from at the end of X-Forwarded-For, and whatever came

@@ -97,8 +97,25 @@ struct Server: Codable, Equatable, Sendable {
     var error: UsageError?
     /// Providers that aren't set up on the server, with its reason.
     var missing: [ProviderId: String] = [:]
+    /// `url` is the relay, and the token is a relay code.
+    var isRelay = false
 
     var isDemo: Bool { url == DemoServer.address }
+}
+
+extension Server {
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            url: try values.decode(String.self, forKey: .url),
+            connectedAt: try values.decode(Date.self, forKey: .connectedAt),
+            fetchedAt: try values.decodeIfPresent(Date.self, forKey: .fetchedAt),
+            error: try values.decodeIfPresent(UsageError.self, forKey: .error),
+            missing: try values.decode([ProviderId: String].self, forKey: .missing),
+            // Absent when it was saved before there was a relay.
+            isRelay: try values.decodeIfPresent(Bool.self, forKey: .isRelay) ?? false
+        )
+    }
 }
 
 /// The real server and its last figures, kept for when the demo ends. Its token stays in the `CredentialStore`.

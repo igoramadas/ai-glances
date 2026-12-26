@@ -67,12 +67,12 @@ struct StateStore: Sendable {
 
 extension AppState {
     /// Takes over an answer from the server. Providers with their own key are left alone.
-    mutating func take(_ readings: [ProviderId: ServerReading], at time: Date) {
+    mutating func take(_ readings: [ProviderId: ServerReading], at time: Date, fetchedAt: Date? = nil) {
         guard var server else { return }
         let own = accounts.filter { !$0.value.fromServer }
         let ours = readings.filter { own[$0.key] == nil }
         let present = ours.filter { !$0.value.isMissing }
-        server.fetchedAt = time
+        server.fetchedAt = fetchedAt ?? time
         server.error = nil
         server.missing = ours.filter(\.value.isMissing).mapValues { $0.message ?? "" }
         self.server = server

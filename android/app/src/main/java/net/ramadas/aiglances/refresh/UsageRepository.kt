@@ -26,6 +26,8 @@ import net.ramadas.aiglances.data.UsageReport
 import net.ramadas.aiglances.data.keyName
 import net.ramadas.aiglances.providers.CompanionServer
 import net.ramadas.aiglances.providers.Providers
+import net.ramadas.aiglances.providers.Relay
+import net.ramadas.aiglances.providers.ServerReading
 import net.ramadas.aiglances.providers.UsageAdapter
 import net.ramadas.aiglances.providers.UsageRequest
 import kotlin.random.Random
@@ -110,26 +112,27 @@ class UsageRepository(
 
     /**
      * Checks the server at [url] and saves it only when it answers. Returns what went wrong, or null. The demo needs no
-     * [token] and no connection.
+     * [token] and no connection. With [isRelay], [token] is a relay code.
      */
-    suspend fun connectServer(url: String, token: String): UsageError? {
+    suspend fun connectServer(url: String, token: String, isRelay: Boolean = false): UsageError? {
         if (url == DEMO_ADDRESS) {
             store.updateData { it.withDemo(now(), Random) }
             return null
         }
         if (!isOnline()) return UsageError.OFFLINE
         val time = now()
+        // Our relay's address is never a server's own, and a relay code must not be sent there.
+        val server = Server(url, connectedAt = time, isRelay = isRelay || url == Relay.URL)
         val readings = try {
-            CompanionServer.fetch(url, token, time, http)
+            CompanionServer.fetch(url, token, server.isRelay, time, http)
         } catch (e: UsageException) {
             return e.error
         }
-        val server = Server(url, connectedAt = time)
         val old = store.data.first()
         listOfNotNull(old.server, old.paused?.server).forEach { credentials.remove(it.keyName) }
         credentials.set(server.keyName, token)
         // The demo's figures are no last figures of this server.
-        store.updateData { (if (it.server?.isDemo == true) it.withoutServer() else it).copy(server = server).withServerReadings(readings, time) }
+        store.updateData { (if (it.server?.isDemo == true) it.withoutServer() else it).copy(server = server).withServerReadings(readings, time, fetchedAt(server, readings, time)) }
         return null
     }
 
@@ -143,6 +146,10 @@ class UsageRepository(
     suspend fun leaveDemo() {
         store.updateData { if (it.server?.isDemo == true) it.withoutServer() else it }
     }
+
+    /** The relay's answer is as old as its upload, which the newest reading is closest to. */
+    private fun fetchedAt(server: Server, readings: Map<ProviderId, ServerReading>, time: Long) =
+        if (server.isRelay) readings.values.maxOfOrNull { it.readAt }?.takeIf { it > 0 } ?: time else time
 
     private suspend fun askServer(force: Boolean) {
         val state = store.data.first()
@@ -158,14 +165,14 @@ class UsageRepository(
             val outcome = runCatching {
                 if (!isOnline()) throw UsageException(UsageError.OFFLINE)
                 val token = credentials.get(server.keyName) ?: throw UsageException(UsageError.SIGN_IN)
-                CompanionServer.fetch(server.url, token, time, http, force = force)
+                CompanionServer.fetch(server.url, token, server.isRelay, time, http, force = force)
             }
             val failure = outcome.exceptionOrNull()
             if (failure != null && failure !is UsageException) throw failure
             store.updateData {
                 // The server was disconnected or replaced while this ran.
                 if (it.server?.connectedAt != server.connectedAt) return@updateData it
-                outcome.getOrNull()?.let { readings -> it.withServerReadings(readings, time) }
+                outcome.getOrNull()?.let { readings -> it.withServerReadings(readings, time, fetchedAt(server, readings, time)) }
                     ?: it.withServerFailure((failure as UsageException).error, time)
             }
         } finally {

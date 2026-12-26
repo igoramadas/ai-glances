@@ -59,7 +59,7 @@ class CompanionServerTest {
     private val now = millis("2026-12-23T13:00:00Z")
 
     private fun read(body: String, status: Int = 200): Map<ProviderId, ServerReading> = runBlocking {
-        CompanionServer.fetch(URL, "token", now, Http { url, headers, _ ->
+        CompanionServer.fetch(URL, "token", isRelay = false, now, Http { url, headers, _ ->
             assertEquals("$URL/v1/usage", url)
             assertEquals("Bearer token", headers["Authorization"])
             HttpResult(status, body)
@@ -173,7 +173,7 @@ class ServerAddressTest {
     @Test
     fun `the setup link is read as the server writes it`() {
         val link = SetupLink.parse("aiglances://server?url=http%3A%2F%2F192.168.1.20%3A8377&token=abc_DEF-123")
-        assertEquals(URL to "abc_DEF-123", link?.let { it.url to it.token })
+        assertEquals(Triple(URL, "abc_DEF-123", false), link?.let { Triple(it.url, it.token, it.isRelay) })
         listOf("aiglances://server", "aiglances://server?url=a", "aiglances://provider/ZAI?url=a&token=b", "https://server?url=a&token=b", "%", "aiglances://server?url=%zz&token=a")
             .forEach { assertNull(it, SetupLink.parse(it)) }
     }

@@ -1,6 +1,6 @@
 # AI Glances for iPhone and iPad
 
-The same three widgets and settings as the [Android app](../README.md), made with SwiftUI and WidgetKit. It has no third-party dependencies.
+The same three widgets and settings as the [Android app](../README.md), made with SwiftUI and WidgetKit. The app has no third-party dependencies. `swift test` on Linux or Windows downloads Apple's [swift-crypto](https://github.com/apple/swift-crypto) in place of CryptoKit.
 
 It supports the [same providers](../README.md#connect-your-providers), including OpenRouter (by API key or companion server) and Grok Build (by companion server).
 

@@ -5,8 +5,11 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
 
-/** What `npm run link` puts in its QR code: `aiglances://server?url=…&token=…`. */
-class SetupLink(val url: String, val token: String) {
+/**
+ * What `npm run link` puts in its QR code: `aiglances://server?url=…&token=…`. The one of `npm run relay` ends with
+ * `&mode=relay` and has the relay code as its token.
+ */
+class SetupLink(val url: String, val token: String, val isRelay: Boolean) {
     companion object {
         const val SCHEME = "aiglances"
         const val HOST = "server"
@@ -19,6 +22,12 @@ class SetupLink(val url: String, val token: String) {
             return SetupLink(
                 url = values["url"]?.takeIf { it.isNotBlank() } ?: return null,
                 token = values["token"]?.takeIf { it.isNotBlank() } ?: return null,
+                isRelay = when (values["mode"]) {
+                    null -> false
+                    "relay" -> true
+                    // From a newer server: the token must not be sent in a way it isn't meant for.
+                    else -> return null
+                },
             )
         }
     }

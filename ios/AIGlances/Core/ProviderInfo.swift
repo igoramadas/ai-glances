@@ -154,12 +154,12 @@ extension UsageError {
         // iOS doesn't tell a refused permission from a missing connection.
         let permission = isLocal(url) ? " Also allow AI Glances in Settings > Privacy & Security > Local Network." : ""
         return switch self {
-        case .signIn: "The server rejected the token. “npm run link” shows the right one."
+        case .signIn: "The server rejected the token. “npm run link” shows the right one, or “npm run relay” for the relay."
         case .offline: "There is no connection." + permission
         case .insecure: "Plain HTTP works only on private networks. Use https://, or the server's address on your home network or VPN."
         case .noAccess, .unreadable: "That isn't an AI Glances server, or its version doesn't match this app."
         case .rateLimited, .unavailable, .onServer:
-            "The server didn't answer. Check that it's running, and that this device is on its network or VPN." + permission
+            "The server didn't answer. Check that it's running. Without the relay, this device must be on its network or VPN." + permission
         }
     }
 }
