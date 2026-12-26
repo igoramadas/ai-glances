@@ -93,6 +93,52 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// The demo that anyone can start, also in a release: from the address "demo" to widgets, and out again. Runs after
+    /// `testWidgets`, which places the widgets, and changes dark mode itself.
+    func testWidgetsWithoutServer() {
+        launch()
+        tap("Set up the server")
+        let address = find(app.textFields["Address"])
+        save("demo-setup")
+        address.tap()
+        address.typeText("Demo")
+        save("demo-typed")
+        tap("Start demo")
+        find(app.staticTexts["You're in the demo"])
+        for look in [XCUIDevice.Appearance.light, .dark] {
+            XCUIDevice.shared.appearance = look
+            let suffix = look == .dark ? "-dark" : ""
+            save("demo-app\(suffix)")
+            for _ in 0..<2 { app.swipeUp() }
+            save("demo-providers\(suffix)")
+            app.activate()
+            for _ in 0..<4 { app.swipeDown() }
+        }
+        XCUIDevice.shared.appearance = .light
+        tap("Demo")
+        save("demo-server")
+        app.buttons["Close"].firstMatch.tap()
+
+        captureWidgets("demo")
+        let claude = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Claude, Demo, 5-hour'")).firstMatch
+        let before = find(claude).label
+        find(springboard.buttons["Refresh"].firstMatch).tap()
+        for _ in 0..<20 where claude.label == before { sleep(1) }
+        XCTAssertNotEqual(claude.label, before, "The refresh button changed nothing")
+        XCUIDevice.shared.appearance = .dark
+        captureWidgets("demo-dark")
+        XCUIDevice.shared.appearance = .light
+
+        launch()
+        find(app.staticTexts["You're in the demo"])
+        tap("Leave demo")
+        find(button("Set up the server"))
+        XCTAssertFalse(app.staticTexts["You're in the demo"].exists)
+        XCTAssertFalse(app.staticTexts["Connected"].exists)
+        captureWidgets("after-demo")
+        XCTAssertFalse(claude.exists, "A widget still shows the demo")
+    }
+
     /// The last page of the Home Screen has the most room. After it comes the App Library.
     private func openLastPage() {
         XCUIDevice.shared.press(.home)

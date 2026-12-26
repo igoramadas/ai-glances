@@ -2,6 +2,7 @@ package net.ramadas.aiglances
 
 import android.app.WallpaperManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -9,7 +10,10 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.net.Uri
 import android.os.SystemClock
+import android.util.SizeF
+import android.view.View
 import android.view.inspector.WindowInspector
+import android.widget.FrameLayout
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,11 +28,16 @@ import androidx.test.uiautomator.Until
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.ramadas.aiglances.data.AppState
+import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.ProviderId
+import net.ramadas.aiglances.data.SquareStyle
+import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
 import net.ramadas.aiglances.data.WidgetTheme
 import net.ramadas.aiglances.ui.MainActivity
 import net.ramadas.aiglances.ui.WidgetEditorActivity
+import net.ramadas.aiglances.widget.WidgetRenderer
+import net.ramadas.aiglances.widget.widgetContent
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -189,6 +198,111 @@ class ScreenshotTest {
         }
     }
 
+    /** The demo that anyone can start, also in a release: from the address "demo" to widgets, and out again. All offline. */
+    @Test
+    fun demoServer() {
+        wallpaper(dark = false)
+        runBlocking { Demo.clear(app) }
+        device.executeShellCommand("cmd connectivity airplane-mode enable")
+        try {
+            waitUntil("Still online") { !app.jobs.isOnline }
+            open(MainActivity.intent(app))
+            find(By.text("Set up the server")).click()
+            find(By.textContains("No server yet?"))
+            SystemClock.sleep(1_000)
+            saveSecure("demo-setup")
+            find(By.clazz("android.widget.EditText")).text = "Demo"
+            find(By.textContains("Starts the demo"))
+            saveSecure("demo-typed")
+            find(By.text("Start demo")).click()
+            find(By.text("You're in the demo"))
+            assertEquals(11, state.accounts.size)
+
+            for (night in listOf(false, true)) {
+                device.executeShellCommand("cmd uimode night " + if (night) "yes" else "no")
+                val suffix = if (night) "-dark" else ""
+                open(MainActivity.intent(app))
+                find(By.text("You're in the demo"))
+                save("demo-app$suffix")
+                repeat(2) { device.swipe(device.displayWidth / 2, device.displayHeight * 8 / 10, device.displayWidth / 2, device.displayHeight * 2 / 10, 15) }
+                save("demo-providers$suffix")
+                open(MainActivity.serverIntent(app))
+                find(By.textContains("made up"))
+                save("demo-server$suffix")
+                open(MainActivity.intent(app, ProviderId.ANTIGRAVITY))
+                find(By.text("Demo, made-up figures"))
+                save("demo-provider$suffix")
+                saveWidgets("demo-widget-sizes$suffix")
+            }
+            device.executeShellCommand("cmd uimode night no")
+
+            for (kind in WidgetKind.entries) {
+                val before = app.updater.placed().keys
+                open(WidgetEditorActivity.create(app, kind))
+                find(By.text("Add")).click()
+                find(By.text(Pattern.compile("add to home screen|add automatically", Pattern.CASE_INSENSITIVE))).click()
+                waitUntil("The demo's $kind was not placed") { app.updater.placed().size > before.size }
+            }
+            for (dark in listOf(false, true)) {
+                wallpaper(dark)
+                firstPage()
+                repeat(PAGES) { page ->
+                    save("demo-home-" + (if (dark) "dark" else "light") + "-${page + 1}")
+                    nextPage()
+                }
+            }
+            firstPage()
+            repeat(PAGES) { if (!device.hasObject(By.desc("Refresh"))) nextPage() }
+            val figures = state.usage
+            find(By.desc("Refresh")).click()
+            waitUntil("The refresh button changed nothing") { state.usage != figures }
+
+            open(MainActivity.intent(app))
+            find(By.text("Leave demo")).click()
+            find(By.text("Set up the server"))
+            assertEquals(AppState(widgets = state.widgets), state)
+            save("demo-left")
+            firstPage()
+            repeat(PAGES) { page ->
+                save("demo-left-home-${page + 1}")
+                nextPage()
+            }
+        } finally {
+            device.executeShellCommand("cmd connectivity airplane-mode disable")
+            waitUntil("Still offline") { app.jobs.isOnline }
+        }
+    }
+
+    /** All widgets in sizes that the launcher only gives them after a person resizes them. */
+    private fun saveWidgets(name: String) {
+        val night = if (name.endsWith("-dark")) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply { uiMode = night })
+        val now = System.currentTimeMillis()
+        val list = state.defaultConfig(WidgetKind.LIST)
+        val square = WidgetConfig(WidgetKind.SQUARE, listOf(ProviderId.CHATGPT))
+        val antigravity = WidgetConfig(WidgetKind.BAR, listOf(ProviderId.ANTIGRAVITY))
+        val shown = listOf(
+            square to SizeF(170f, 180f), square.copy(providers = listOf(ProviderId.ANTIGRAVITY), style = SquareStyle.NUMBER) to SizeF(150f, 170f),
+            square to SizeF(100f, 100f), square.copy(providers = listOf(ProviderId.ZAI)) to SizeF(170f, 180f),
+            antigravity to SizeF(330f, 72f), antigravity to SizeF(200f, 72f), antigravity to SizeF(330f, 110f), antigravity to SizeF(330f, 190f),
+            list to SizeF(330f, 200f), list.copy(listStyle = ListStyle.COMPACT) to SizeF(330f, 300f),
+        )
+        instrumentation.runOnMainSync {
+            val density = context.resources.displayMetrics.density
+            val sheet = Bitmap.createBitmap((350 * density).toInt(), (shown.sumOf { it.second.height + 10.0 } * density).toInt(), Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(sheet).apply { drawColor(if (night == Configuration.UI_MODE_NIGHT_YES) 0xFF22313F.toInt() else 0xFFBFD8DC.toInt()) }
+            for ((config, size) in shown) {
+                val view = WidgetRenderer(context, now).render(config, widgetContent(state, config, false, now), size).apply(context, FrameLayout(context))
+                val (width, height) = (size.width * density).toInt() to (size.height * density).toInt()
+                view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                view.layout(0, 0, width, height)
+                view.draw(canvas)
+                canvas.translate(0f, height + 10 * density)
+            }
+            TestStorage().openOutputFile("$name.png").use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
     /** The one without widgets. The home button may only return to the page that was open last, so swipe back. */
     private fun firstPage() {
         device.pressHome()
@@ -276,7 +390,7 @@ class ScreenshotTest {
     }
 
     private companion object {
-        /** The default page and enough for six widgets. */
-        const val PAGES = 4
+        /** The default page and enough for the widgets of all tests. */
+        const val PAGES = 5
     }
 }
