@@ -31,6 +31,8 @@ struct ProviderInfo: Identifiable, Sendable {
     /// Whether the user can type in a monthly allowance the provider doesn't report.
     var asksAllowance = false
 
+    func avatarLogo(_ style: AvatarStyle) -> String? { style == .logo ? logo : nil }
+
     static subscript(id: ProviderId) -> ProviderInfo { byId[id]! }
 
     private static let byId = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })

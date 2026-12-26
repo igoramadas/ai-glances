@@ -3,7 +3,9 @@ package net.ramadas.aiglances
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import kotlinx.serialization.json.Json
+import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BarColorMode
+import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
@@ -22,6 +24,17 @@ class WidgetPaletteTest {
     private val provider = ProviderId.CLAUDE
     private val config = WidgetConfig(WidgetKind.LIST)
     private val palette = WidgetPalette.of(config)
+
+    @Test
+    fun `widget appearance settings default to the existing border and logo`() {
+        val saved = Json.decodeFromString<WidgetConfig>("""{"kind":"LIST"}""")
+        assertEquals(BorderStyle.DEFAULT, saved.borderStyle)
+        assertEquals(AvatarStyle.LOGO, saved.avatarStyle)
+        for (border in listOf(BorderStyle.BLACK, BorderStyle.NONE)) {
+            val edited = saved.copy(borderStyle = border, avatarStyle = AvatarStyle.INITIALS)
+            assertEquals(edited, Json.decodeFromString<WidgetConfig>(Json.encodeToString(edited)))
+        }
+    }
 
     @Test
     fun `usage colors change at each threshold`() {

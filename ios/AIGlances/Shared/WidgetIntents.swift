@@ -98,6 +98,18 @@ extension BarColorMode: AppEnum {
     static let caseDisplayRepresentations: [BarColorMode: DisplayRepresentation] = [.usage: "Usage", .provider: "Provider"]
 }
 
+extension BorderStyle: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Border"
+    static let caseDisplayRepresentations: [BorderStyle: DisplayRepresentation] = [
+        .standard: "Default", .black: "Solid black", .none: "None",
+    ]
+}
+
+extension AvatarStyle: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Provider Icon"
+    static let caseDisplayRepresentations: [AvatarStyle: DisplayRepresentation] = [.logo: "Logo", .initials: "Initials"]
+}
+
 extension WidgetTheme: AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Theme"
     static let caseDisplayRepresentations: [WidgetTheme: DisplayRepresentation] = [.material: "Material", .glass: "Glass"]
@@ -132,6 +144,10 @@ struct SquareIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var barColorMode: BarColorMode
     @Parameter(title: "Theme", default: .material)
     var theme: WidgetTheme
+    @Parameter(title: "Border", default: .standard)
+    var borderStyle: BorderStyle
+    @Parameter(title: "Provider Icon", default: .logo)
+    var avatarStyle: AvatarStyle
     @Parameter(title: "Background", default: .automatic)
     var background: WidgetBackground
     @Parameter(title: "Transparency", default: .automatic)
@@ -145,7 +161,7 @@ struct SquareIntent: WidgetConfigurationIntent, HasWidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, style: style, theme: theme,
             background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
-            barColorMode: barColorMode
+            barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle
         )
     }
 }
@@ -163,6 +179,10 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var barColorMode: BarColorMode
     @Parameter(title: "Theme", default: .material)
     var theme: WidgetTheme
+    @Parameter(title: "Border", default: .standard)
+    var borderStyle: BorderStyle
+    @Parameter(title: "Provider Icon", default: .logo)
+    var avatarStyle: AvatarStyle
     @Parameter(title: "Background", default: .automatic)
     var background: WidgetBackground
     @Parameter(title: "Transparency", default: .automatic)
@@ -176,7 +196,7 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, allLimits: limit == .all,
             theme: theme, background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes,
-            showReset: showReset, barColorMode: barColorMode
+            showReset: showReset, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle
         )
     }
 }
@@ -196,6 +216,10 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var barColorMode: BarColorMode
     @Parameter(title: "Theme", default: .material)
     var theme: WidgetTheme
+    @Parameter(title: "Border", default: .standard)
+    var borderStyle: BorderStyle
+    @Parameter(title: "Provider Icon", default: .logo)
+    var avatarStyle: AvatarStyle
     @Parameter(title: "Background", default: .automatic)
     var background: WidgetBackground
     @Parameter(title: "Transparency", default: .automatic)
@@ -209,7 +233,7 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: (providers ?? []).compactMap(\.provider), window: limit.window, theme: theme,
             background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
-            listStyle: listStyle, barColorMode: barColorMode
+            listStyle: listStyle, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle
         )
     }
 }

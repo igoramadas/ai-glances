@@ -88,10 +88,20 @@ struct WidgetGuideView: View {
             if kind == .list { LabeledContent("Style", value: config.listStyle == .compact ? "Compact" : "Default") }
             LabeledContent("Bar color", value: config.barColorMode == .usage ? "Usage" : "Provider")
             LabeledContent("Theme", value: config.theme.name)
+            LabeledContent("Border", value: border)
+            LabeledContent("Provider icon", value: config.avatarStyle == .initials ? "Initials" : "Logo")
             LabeledContent("Background", value: background)
             LabeledContent("Transparency", value: Formats().percent(Double(config.effectiveTransparency)))
             LabeledContent("Refresh every", value: Formats.interval(config.intervalMinutes))
             LabeledContent("Reset time", value: config.showReset ? "Shown" : "Hidden")
+        }
+    }
+
+    private var border: String {
+        switch config.borderStyle {
+        case .standard: "Default"
+        case .black: "Solid black"
+        case .none: "None"
         }
     }
 

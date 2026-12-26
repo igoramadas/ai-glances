@@ -200,6 +200,29 @@ struct FormatsTests {
 }
 
 struct WidgetPaletteTests {
+    @Test func widgetAppearanceDefaultsKeepLogosAndOnlyGlassRims() {
+        for kind in [WidgetKind.square, .bar, .list] {
+            var config = WidgetConfig(kind: kind)
+            #expect(config.avatarStyle == .logo)
+            #expect(config.borderStyle == .standard)
+            #expect(!config.showsGlassRim)
+            config.theme = .glass
+            #expect(config.showsGlassRim)
+            for border in [BorderStyle.black, .none] {
+                config.borderStyle = border
+                #expect(!config.showsGlassRim)
+            }
+        }
+    }
+
+    @Test func avatarStyleUsesLogosOnlyWhenRequestedAndAvailable() {
+        var info = ProviderInfo[.claude]
+        #expect(info.avatarLogo(.logo) == "provider_claude")
+        #expect(info.avatarLogo(.initials) == nil)
+        info.logo = nil
+        #expect(info.avatarLogo(.logo) == nil)
+    }
+
     /// 4.5:1 is the accessibility minimum for normal text, 3:1 for large text and shapes.
     @Test func everyCombinationIsReadable() {
         let backgrounds: [Int?] = [nil] + WidgetBackground.allCases.compactMap(\.rgb)
