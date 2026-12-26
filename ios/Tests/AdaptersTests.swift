@@ -58,6 +58,18 @@ struct AdaptersTests {
         #expect(await failure { _ = try await openRouter("{}", status: 401) } == .signIn)
     }
 
+    @Test func openRouterReportsTheTightestLifetimeBalanceOnlyWithoutARecurringBudget() async throws {
+        let effective = #"{"reset_interval":null,"limit_usd":10,"remaining_usd":3}"#
+        let budgets = #"{"reset_interval":null,"limit_usd":5,"remaining_usd":-2},{"limit_usd":5,"remaining_usd":-9}"#
+        func balance(_ value: Double) -> [Meter] { [Meter(window: .balance, amount: Amount(value: value, currency: "USD"))] }
+        #expect(try await openRouter(#"{"effective_budget":\#(effective),"usage_monthly":42}"#) == balance(3))
+        #expect(try await openRouter(#"{"budgets":[\#(budgets)],"effective_budget":\#(effective),"usage_monthly":42}"#) == balance(-2))
+        #expect(try await openRouter(#"{"limit":5,"limit_remaining":-2,"limit_reset":null}"#) == balance(-2))
+        #expect(try await openRouter(
+            #"{"budgets":[\#(budgets),{"reset_interval":"weekly","limit_usd":10,"spend_usd":3}],"effective_budget":\#(effective)}"#
+        ) == [Meter(window: .weekly, percent: 30, amount: Amount(value: 3, currency: "USD", isUsed: true))])
+    }
+
     // OpenCode Go: https://opencode.ai/docs/go/
 
     @Test func openCodeGoReportsItsThreeWindows() async throws {

@@ -15,13 +15,17 @@ object OpenRouter : UsageAdapter {
 
     override suspend fun fetch(request: UsageRequest, http: Http): UsageReport {
         val data = http.getJson("https://openrouter.ai/api/v1/key", request.key).obj("data") ?: unreadable()
-        val budgets = data.array("budgets").orEmpty().filterIsInstance<JsonObject>().mapNotNull(::budget)
-            .ifEmpty { listOfNotNull(data.obj("effective_budget")?.let(::budget)) }
+        val rawBudgets = data.array("budgets").orEmpty().filterIsInstance<JsonObject>()
+        val effective = data.obj("effective_budget")
+        val budgets = rawBudgets.mapNotNull(::budget).ifEmpty { listOfNotNull(effective?.let(::budget)) }
         val meters = windows.values.mapNotNull { window ->
             budgets.filter { it.meter.window == window }
                 .minWithOrNull(compareByDescending<Budget> { it.meter.percent }.thenBy { it.remaining })?.meter
         }
         if (meters.isNotEmpty()) return UsageReport(meters)
+
+        val lifetime = (rawBudgets + listOfNotNull(effective)).mapNotNull(::lifetimeRemaining).minOrNull()
+        if (lifetime != null) return UsageReport(listOf(Meter(UsageWindow.BALANCE, amount = Amount(lifetime, "USD"))))
 
         val cap = data.number("limit")
         val remaining = data.number("limit_remaining")
@@ -37,6 +41,12 @@ object OpenRouter : UsageAdapter {
     }
 
     private data class Budget(val meter: Meter, val remaining: Double)
+
+    private fun lifetimeRemaining(raw: JsonObject): Double? {
+        val cap = raw.number("limit_usd") ?: return null
+        if (raw["reset_interval"] != JsonNull || cap < 0) return null
+        return raw.number("remaining_usd")
+    }
 
     private fun budget(raw: JsonObject): Budget? {
         val window = windows[raw.text("reset_interval")] ?: return null

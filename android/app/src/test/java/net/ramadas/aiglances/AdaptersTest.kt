@@ -93,6 +93,18 @@ class AdaptersTest {
         assertEquals(UsageError.SIGN_IN, failure { openRouter("{}", status = 401) })
     }
 
+    @Test
+    fun `openrouter reports the tightest lifetime balance only without a recurring budget`() {
+        val effective = """{"reset_interval":null,"limit_usd":10,"remaining_usd":3}"""
+        val budgets = """{"reset_interval":null,"limit_usd":5,"remaining_usd":-2},{"limit_usd":5,"remaining_usd":-9}"""
+        fun balance(value: Double) = listOf(Meter(UsageWindow.BALANCE, amount = Amount(value, "USD")))
+        assertEquals(balance(3.0), openRouter("""{"effective_budget":$effective,"usage_monthly":42}"""))
+        assertEquals(balance(-2.0), openRouter("""{"budgets":[$budgets],"effective_budget":$effective,"usage_monthly":42}"""))
+        assertEquals(balance(-2.0), openRouter("""{"limit":5,"limit_remaining":-2,"limit_reset":null}"""))
+        assertEquals(listOf(Meter(UsageWindow.WEEKLY, 30.0, Amount(3.0, "USD", isUsed = true))),
+            openRouter("""{"budgets":[$budgets,{"reset_interval":"weekly","limit_usd":10,"spend_usd":3}],"effective_budget":$effective}"""))
+    }
+
     // OpenCode Go: https://opencode.ai/docs/go/
 
     @Test

@@ -7,14 +7,20 @@ enum OpenRouter {
     static let fetch: UsageAdapter = { request, http in
         guard let data = try await http.getJson("https://openrouter.ai/api/v1/key", key: request.key).object("data")
         else { throw UsageFailure(error: .unreadable) }
-        var budgets = (data.objects("budgets") ?? []).compactMap(budget)
-        if budgets.isEmpty, let effective = data.object("effective_budget").flatMap(budget) { budgets = [effective] }
+        let rawBudgets = data.objects("budgets") ?? []
+        let effective = data.object("effective_budget")
+        var budgets = rawBudgets.compactMap(budget)
+        if budgets.isEmpty, let fallback = effective.flatMap(budget) { budgets = [fallback] }
         let meters = windows.values.sorted().compactMap { window in
             budgets.filter { $0.meter.window == window }.min {
                 $0.percent == $1.percent ? $0.remaining < $1.remaining : $0.percent > $1.percent
             }?.meter
         }
         if !meters.isEmpty { return UsageReport(meters: meters) }
+
+        if let lifetime = (rawBudgets + [effective].compactMap { $0 }).compactMap(lifetimeRemaining).min() {
+            return UsageReport(meters: [Meter(window: .balance, amount: Amount(value: lifetime, currency: "USD"))])
+        }
 
         if let cap = data.number("limit"), let remaining = data.number("limit_remaining") {
             if data["limit_reset"] == .null {
@@ -27,6 +33,11 @@ enum OpenRouter {
         }
         guard let monthly = data.number("usage_monthly") else { throw UsageFailure(error: .unreadable) }
         return UsageReport(meters: [Meter(window: .monthly, amount: dollarsUsed(monthly))])
+    }
+
+    private static func lifetimeRemaining(_ raw: JSONValue) -> Double? {
+        guard raw["reset_interval"] == .null, let cap = raw.number("limit_usd"), cap >= 0 else { return nil }
+        return raw.number("remaining_usd")
     }
 
     private static func budget(_ raw: JSONValue) -> (meter: Meter, percent: Double, remaining: Double)? {

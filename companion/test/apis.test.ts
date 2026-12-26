@@ -49,6 +49,17 @@ test("openrouter falls back to the effective budget, key limit, balance or month
   await assert.rejects(openRouter({}, 401), failsWith("sign_in"))
 })
 
+test("openrouter reports the tightest lifetime balance only without a recurring budget", async () => {
+  const effective_budget = { reset_interval: null, limit_usd: 10, remaining_usd: 3 }
+  const balance = (value: number) => [limit("balance", { amount: usd(value, "left") })]
+  assert.deepEqual(await openRouter({ effective_budget, usage_monthly: 42 }), balance(3))
+  const budgets = [{ reset_interval: null, limit_usd: 5, remaining_usd: -2 }, { limit_usd: 5, remaining_usd: -9 }]
+  assert.deepEqual(await openRouter({ budgets, effective_budget, usage_monthly: 42 }), balance(-2))
+  assert.deepEqual(await openRouter({ limit: 5, limit_remaining: -2, limit_reset: null }), balance(-2))
+  assert.deepEqual(await openRouter({ budgets: [...budgets, budget("weekly", 10, 3)], effective_budget }),
+    [limit("weekly", { usedPercent: 30, amount: usd(3) })])
+})
+
 test("opencode go reports the windows it got", async () => {
   const usage = {
     rolling: { status: "ok", percent: 30, resetsAt: "2026-11-21T15:00:00.000Z" },

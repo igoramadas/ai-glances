@@ -18,10 +18,17 @@ function budget(raw: Json) {
   return { window, percent, remaining: number(raw.remaining_usd) ?? cap - spend, spend, resetsAt: time(raw.resets_at) }
 }
 
+/** Reads the reported balance for a budget that never resets. */
+function lifetimeRemaining(raw: Json): number | null {
+  const cap = number(raw.limit_usd)
+  return raw.reset_interval === null && cap !== null && cap >= 0 ? number(raw.remaining_usd) : null
+}
+
 /** Official: https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key. */
 export const readOpenRouter: ApiReader = async (fetch, { key }) => {
   const data = object((await getJson(fetch, "https://openrouter.ai/api/v1/key", key)).data) ?? unreadable()
-  const budgets = (objects(data.budgets) ?? []).map(budget).filter((entry) => entry !== null)
+  const rawBudgets = objects(data.budgets) ?? []
+  const budgets = rawBudgets.map(budget).filter((entry) => entry !== null)
   const effective = object(data.effective_budget)
   const fallback = budgets.length === 0 && effective ? budget(effective) : null
   const meters = windows.flatMap((window) => {
@@ -32,6 +39,10 @@ export const readOpenRouter: ApiReader = async (fetch, { key }) => {
     })] : []
   })
   if (meters.length) return meters
+
+  const lifetime = (effective ? [...rawBudgets, effective] : rawBudgets).map(lifetimeRemaining)
+    .filter((remaining) => remaining !== null).sort((a, b) => a - b)[0]
+  if (lifetime !== undefined) return [limit("balance", { amount: usd(lifetime, "left") })]
 
   const cap = number(data.limit)
   const remaining = number(data.limit_remaining)
