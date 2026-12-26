@@ -253,15 +253,15 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             val percent = meter?.percent
             val status = formats.status(item)
             val room = (width - BADGE - 8f - if (percent != null) 44f else 0f).coerceAtLeast(0f)
-            val detail = status ?: when {
-                meter == null -> null
-                percent == null -> formats.value(meter)
-                config.showReset -> fitting(listOfNotNull(formats.reset(meter), formats.resetDay(meter)), room)
-                else -> null
+            val statusOrValue = status ?: meter?.takeIf { percent == null }?.let(formats::value)
+            val detail = statusOrValue ?: meter?.takeIf { config.showReset }?.let {
+                fitting(listOfNotNull(formats.reset(it), formats.resetDay(it)), room - 4f, fallback = null)
             }
             show(R.id.row_detail, !detail.isNullOrEmpty())
             if (!detail.isNullOrEmpty()) {
-                setViewLayoutWidth(R.id.row_detail, min(room, textWidth(detail, 12f) + 2), TypedValue.COMPLEX_UNIT_DIP)
+                if (statusOrValue != null && textWidth(detail, 12f) > room) {
+                    setViewLayoutWidth(R.id.row_detail, room, TypedValue.COMPLEX_UNIT_DIP)
+                }
                 text(R.id.row_detail, detail, if (item.needsAttention) palette.high else palette.textSecondary)
             }
             setViewVisibility(R.id.row_bar, if (percent == null) View.INVISIBLE else View.VISIBLE)
@@ -269,9 +269,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             setContentDescription(R.id.row, describe(item, status ?: detail, meter))
         }
 
-    /** The first of [texts], from long to short, that fits in [width], or else the last. */
-    private fun fitting(texts: List<String>, width: Float): String? =
-        texts.firstOrNull { textWidth(it, 12f) <= width } ?: texts.lastOrNull()
+    /** The first of [texts], from long to short, that fits in [width]. */
+    private fun fitting(texts: List<String>, width: Float, fallback: String? = texts.lastOrNull()): String? =
+        texts.firstOrNull { textWidth(it, 12f) <= width } ?: fallback
 
     /** In dp, for text of [sp] in the system font. */
     private fun textWidth(text: String, sp: Float, bold: Boolean = false): Float {
