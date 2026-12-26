@@ -316,7 +316,7 @@ class WidgetRestoreTest {
                 assertTrue(bars.first().width > 0)
                 assertEquals(1, bars.map { it.left to it.right }.distinct().size)
                 val details = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(R.id.row_detail) }
-                assertEquals(listOf("144h", "1h", "33m", ""), details.map { it.text.toString() })
+                assertEquals(listOf("6d", "1h", "33m", ""), details.map { it.text.toString() })
                 assertEquals(View.INVISIBLE, details.last().visibility)
                 for (detail in details.dropLast(1)) {
                     assertTrue(detail.width in px(38f)..px(38f) + 1)
