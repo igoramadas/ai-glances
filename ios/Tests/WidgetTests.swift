@@ -182,6 +182,21 @@ struct FormatsTests {
         content.status = .failed
         #expect(formats.status(content) == "Can't refresh")
     }
+
+    @Test func compactDetailKeepsTheCachedBalanceAlongsideItsStatus() {
+        let balance = Meter(window: .balance, amount: Amount(value: 12.4, currency: "GBP"))
+        var content = ProviderContent(provider: .deepSeek, status: .ok, meters: [balance], fetchedAt: now - 3600)
+        #expect(formats.compactValueOrStatus(content) == "£12.40")
+        for (status, detail) in [(Status.stale, "Old"), (.offline, "Offline"), (.failed, "Can't refresh")] {
+            content.status = status
+            #expect(formats.compactValueOrStatus(content) == "£12.40 · \(detail), from 11:00")
+        }
+        content.meters = []
+        #expect(formats.compactValueOrStatus(content) == "Can't refresh")
+        content.status = .ok
+        content.meters = [weekly]
+        #expect(formats.compactValueOrStatus(content) == nil)
+    }
 }
 
 struct WidgetPaletteTests {

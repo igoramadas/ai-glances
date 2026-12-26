@@ -83,6 +83,11 @@ class WidgetRestoreTest {
             assertEquals(680, rows.bars().first().progress)
             val details = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(R.id.row_detail).text.toString() }
             assertEquals(listOf(formats.reset(meter), formats.value(balance), formats.status(content.last())), details)
+            for (status in listOf(Status.STALE, Status.OFFLINE, Status.FAILED)) {
+                val cached = content[1].copy(status = status)
+                val detail = render(listOf(cached)).findViewById<TextView>(R.id.row_detail)
+                assertEquals("${formats.value(balance)} · ${formats.status(cached)}", detail.text.toString())
+            }
             assertEquals(View.VISIBLE, rows.getChildAt(0).findViewById<View>(R.id.badge_logo).visibility)
             assertEquals(View.GONE, rows.getChildAt(0).findViewById<View>(R.id.badge_monogram).visibility)
             assertEquals(

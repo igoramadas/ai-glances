@@ -273,17 +273,13 @@ private struct CompactMeterLine: View {
     }
 
     @ViewBuilder private var detail: some View {
-        if let status = formats.status(item) {
-            Text(status)
-        } else if let meter = item.main {
-            if meter.percent == nil {
-                Text(formats.value(meter)).invalidatableContent()
-            } else if config.showReset, let reset = formats.reset(meter) {
-                ViewThatFits(in: .horizontal) {
-                    Text(reset)
-                    Text(formats.resetDay(meter) ?? reset)
-                    Color.clear.frame(width: 0, height: 0)
-                }
+        if let detail = formats.compactValueOrStatus(item) {
+            Text(detail).invalidatableContent()
+        } else if let meter = item.main, config.showReset, let reset = formats.reset(meter) {
+            ViewThatFits(in: .horizontal) {
+                Text(reset)
+                Text(formats.resetDay(meter) ?? reset)
+                Color.clear.frame(width: 0, height: 0)
             }
         }
     }

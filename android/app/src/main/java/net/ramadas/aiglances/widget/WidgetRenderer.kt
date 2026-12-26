@@ -253,7 +253,8 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             val percent = meter?.percent
             val status = formats.status(item)
             val room = (width - BADGE - 8f - if (percent != null) 44f else 0f).coerceAtLeast(0f)
-            val statusOrValue = status ?: meter?.takeIf { percent == null }?.let(formats::value)
+            val value = meter?.takeIf { percent == null }?.let(formats::value)
+            val statusOrValue = listOfNotNull(value, status).takeIf { it.isNotEmpty() }?.joinToString(" · ")
             val detail = statusOrValue ?: meter?.takeIf { config.showReset }?.let {
                 fitting(listOfNotNull(formats.reset(it), formats.resetDay(it)), room - 4f, fallback = null)
             }
@@ -266,7 +267,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             }
             setViewVisibility(R.id.row_bar, if (percent == null) View.INVISIBLE else View.VISIBLE)
             if (percent != null) progress(percent, palette.barColor(percent, item.provider, config), palette.track)
-            setContentDescription(R.id.row, describe(item, status ?: detail, meter))
+            setContentDescription(R.id.row, describe(item, if (value != null) status else detail, meter))
         }
 
     /** The first of [texts], from long to short, that fits in [width]. */
