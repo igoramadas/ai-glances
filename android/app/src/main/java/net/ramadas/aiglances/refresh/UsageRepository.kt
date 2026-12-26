@@ -62,7 +62,7 @@ class UsageRepository(
     }
 
     /** Asks the server, also when none of its providers is connected yet. */
-    suspend fun refreshServer() = start(listOf(null))
+    suspend fun refreshServer(force: Boolean = false) = start(listOf(null), force)
 
     private suspend fun start(names: List<ProviderId?>, force: Boolean = false) = lock.withLock {
         names.distinct().map { id ->

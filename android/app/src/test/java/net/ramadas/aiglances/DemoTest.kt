@@ -173,6 +173,7 @@ class DemoTest {
         // Starting it once more keeps the server too, and so does the state file.
         repository.connectServer(DEMO_ADDRESS, "")
         repository.refresh(listOf(ProviderId.CLAUDE))
+        repository.refreshServer(force = true)
         assertEquals(state, Json.decodeFromString(AppState.serializer(), Json.encodeToString(AppState.serializer(), state)))
         assertEquals(mapOf("server $URL" to "token"), credentials.keys)
         assertEquals(emptyList<String>(), requested)
