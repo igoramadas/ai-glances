@@ -1,6 +1,6 @@
 name: Deploy Web
 
-# Every push to master that changes the landing page deploys it to Cloudflare Pages.
+# Every push to master that changes the landing page deploys it to Cloudflare Workers.
 # To deploy the current master by hand, start this workflow.
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - master
     paths:
       - "web/**"
+      - "wrangler.jsonc"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
@@ -19,11 +20,10 @@ concurrency:
 
 permissions:
   contents: read
-  deployments: write
 
 jobs:
   deploy:
-    name: Deploy to Cloudflare Pages
+    name: Deploy to Cloudflare Workers
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,7 +34,7 @@ jobs:
           exit 1
 
       - name: Checkout
-        # Current master, so a re-run of an older job cannot put stale files back on Pages.
+        # Current master, so a re-run of an older job cannot put stale files back on the Worker.
         uses: actions/checkout@v6
         with:
           ref: master
@@ -59,5 +59,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: "4.177.0"
-          command: pages deploy web --project-name=aiglances --branch=master
+          wranglerVersion: "4.152.0"
+          command: deploy -c wrangler.jsonc
