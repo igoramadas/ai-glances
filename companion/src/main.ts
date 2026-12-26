@@ -1,5 +1,5 @@
 import { createRun } from "./command.ts"
-import { configFolder, ConfigError, loadConfig, saveRelay, type Config } from "./config.ts"
+import { configFolder, ConfigError, loadConfig, readRelay, saveRelay, type Config } from "./config.ts"
 import { readDemo } from "./demo.ts"
 import { httpUrl, isLoopback, isPrivate, localAddresses } from "./network.ts"
 import { forget, newRelayCode, RelayPusher } from "./relay.ts"
@@ -24,7 +24,7 @@ const createUsage = (config: Config) => new Usage(createRead(config, createRun(f
 function serve(config: Config, demo: boolean): void {
   const usage = demo ? new Usage(readDemo, config.cacheMinutes) : createUsage(config)
   const server = createUsageServer(config, usage)
-  const pusher = config.relay && new RelayPusher(config.relay, usage, fetch)
+  const pusher = config.relay && new RelayPusher(config.relay, () => readRelay(folder), usage, fetch)
   server.on("error", (error: NodeJS.ErrnoException) => {
     console.error(`Can't listen on ${httpUrl(config.host, config.port)}: ${error.code}`)
     process.exit(1)
@@ -90,10 +90,11 @@ async function relay(config: Config): Promise<void> {
 
 async function relayOff(config: Config): Promise<void> {
   if (!config.relay) return console.log("The relay is already off.")
-  const forgotten = await forget(config.relay, fetch)
+  // In this order: a running server that uploads in between sees that the setting is gone and deletes its upload itself.
   await saveRelay(folder, null)
+  const forgotten = await forget(config.relay, fetch)
   console.log(`The relay is off. ${forgotten ? "Its copy of your figures is deleted." : "Its copy of your figures expires within a day."}`)
-  console.log("Restart the server if it is running. It may upload once more until then.")
+  console.log("A running server stops uploading by itself.")
 }
 
 /** The only place that shows the password. */

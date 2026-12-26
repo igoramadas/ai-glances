@@ -42,7 +42,8 @@ Scan the code with the phone's camera, or choose "AI Glances relay" in the app a
 - Figures are read as often as `cacheMinutes` says, and uploaded when they changed, or every 15 minutes so the app knows the computer is still there.
 - The relay only passes data on. The widget's refresh button gets the latest upload and can't make this computer read the providers again.
 - The app treats an upload older than an hour as a server that didn't answer, and keeps its last figures.
-- To replace the code, run `npm run relay off`, then `npm run relay`.
+- `npm run relay off` also works while the server runs: it stops uploading without a restart.
+- To replace the code, run `npm run relay off`, then `npm run relay`, and restart the server.
 - `relay.url` in the config file points to a [relay of your own](../relay/README.md), if you run one.
 
 ## Homepage

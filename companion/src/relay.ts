@@ -51,9 +51,13 @@ export async function forget(relay: RelaySettings, fetch: Fetch): Promise<boolea
   }
 }
 
-/** Uploads the cached figures, encrypted, when they changed or the last upload is getting old. */
+/**
+ * Uploads the cached figures, encrypted, when they changed or the last upload is getting old. It stops for good once the
+ * saved setting is no longer the one it started with, because `relay off` runs in another process.
+ */
 export class RelayPusher {
   private readonly relay: RelaySettings
+  private readonly saved: () => Promise<RelaySettings | null>
   private readonly usage: Usage
   private readonly fetch: Fetch
   private readonly now: () => number
@@ -62,11 +66,13 @@ export class RelayPusher {
   private sent = { hash: "", at: 0 }
   private pauseUntil = 0
   private failing = false
-  private stopped = true
+  private stopped = false
   private timer: NodeJS.Timeout | undefined
 
-  constructor(relay: RelaySettings, usage: Usage, fetch: Fetch, now: () => number = Date.now) {
+  /** [saved] reads the setting as it is now, and throws when it can't. */
+  constructor(relay: RelaySettings, saved: () => Promise<RelaySettings | null>, usage: Usage, fetch: Fetch, now: () => number = Date.now) {
     this.relay = relay
+    this.saved = saved
     this.usage = usage
     this.fetch = fetch
     this.now = now
@@ -74,7 +80,6 @@ export class RelayPusher {
   }
 
   start(): void {
-    this.stopped = false
     const tick = async () => {
       await this.push()
       if (!this.stopped) this.timer = setTimeout(tick, TICK).unref()
@@ -88,26 +93,48 @@ export class RelayPusher {
   }
 
   async push(): Promise<void> {
-    if (this.now() < this.pauseUntil) return
+    if (this.stopped || this.now() < this.pauseUntil) return
     const figures = await this.usage.get(0)
     // The times of reading change with every read, also when nothing else does.
     const hash = createHash("sha256").update(JSON.stringify(figures.providers.map(({ readAt: _, ...rest }) => rest))).digest("base64")
     if (hash === this.sent.hash && this.now() - this.sent.at < HEARTBEAT) return
-    let problem: string | null = null
+    let problem: string | null
     try {
-      const response = await request(this.fetch, this.relay, this.token, "PUT", seal(this.key, JSON.stringify(figures)))
-      if (response.ok) this.sent = { hash, at: this.now() }
-      else {
-        problem = `it answered ${response.status}`
-        const seconds = Number(response.headers.get("retry-after"))
-        if (seconds > 0) this.pauseUntil = this.now() + seconds * 1000
-      }
+      if (await this.endWhenOff()) return
+      problem = await this.upload(JSON.stringify(figures))
+      // The upload may have arrived after `relay off` deleted the one before it, also when the answer got lost.
+      if (await this.endWhenOff()) return
+      if (!problem) this.sent = { hash, at: this.now() }
     } catch {
-      problem = "it didn't answer"
+      // Without knowing whether the relay is still on, nothing is uploaded. An upload that couldn't be checked is repeated.
+      problem = "config.json can't be read"
     }
     // Said once, not every minute.
     if (problem && !this.failing) console.warn(`Can't upload to the relay: ${problem}. Trying again.`)
     if (!problem && this.failing) console.log("Uploading to the relay works again.")
     this.failing = problem !== null
+  }
+
+  /** Returns what went wrong, or null. */
+  private async upload(figures: string): Promise<string | null> {
+    try {
+      const response = await request(this.fetch, this.relay, this.token, "PUT", seal(this.key, figures))
+      if (response.ok) return null
+      const seconds = Number(response.headers.get("retry-after"))
+      if (seconds > 0) this.pauseUntil = this.now() + seconds * 1000
+      return `it answered ${response.status}`
+    } catch {
+      return "it didn't answer"
+    }
+  }
+
+  /** When the relay was turned off or its setting changed, deletes what was uploaded with the old one and stops. */
+  private async endWhenOff(): Promise<boolean> {
+    const saved = await this.saved()
+    if (saved?.code === this.relay.code && saved.url === this.relay.url) return false
+    this.stop()
+    await forget(this.relay, this.fetch)
+    console.log("The relay was turned off or its setting changed. Nothing is uploaded until the server is restarted.")
+    return true
   }
 }

@@ -154,6 +154,13 @@ function parseRelay(value: unknown): RelaySettings | null {
   return { code: value.code, url }
 }
 
+/** The "relay" setting as it is in the file now. Never writes the file, and throws when it can't be read. */
+export async function readRelay(folder: string): Promise<RelaySettings | null> {
+  const root: unknown = JSON.parse(await readFile(join(folder, "config.json"), "utf8"))
+  if (!isObject(root)) throw new ConfigError("expected an object")
+  return parseRelay(root.relay)
+}
+
 /** Writes or removes the "relay" setting and keeps the others. */
 export async function saveRelay(folder: string, relay: { code: string; url?: string } | null): Promise<void> {
   const file = join(folder, "config.json")
