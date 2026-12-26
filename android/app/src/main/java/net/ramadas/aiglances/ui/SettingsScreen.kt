@@ -150,6 +150,7 @@ fun SettingsScreen(
             } else {
                 providerGroup(R.string.section_more, serverOnly + own, state, onOpenProvider)
             }
+            item { Centered { AboutFooter() } }
         }
     }
 
