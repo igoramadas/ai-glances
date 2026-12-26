@@ -64,7 +64,7 @@ To test against a real companion server, start one with `npm start -- --demo` an
 
 ### Demo mode
 
-Debug builds can run on made-up figures. Add launch arguments to the scheme, or start the app in a simulator with them:
+The demo that starts when you type `demo` as the server's address is in every build. Debug builds can also start with its figures fixed, for screenshots, as if they came from a real server. Add launch arguments to the scheme, or start the app in a simulator with them:
 
 ```bash
 xcrun simctl launch booted net.ramadas.aiglances -AIGlancesDemo                               # connected
