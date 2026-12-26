@@ -67,6 +67,13 @@ class App : Application() {
         if (store.data.first().server != null) refreshAll()
     }
 
+    /** Ends the demo without touching a real server if it has already ended. */
+    suspend fun leaveDemo() {
+        usage.leaveDemo()
+        accountsChanged()
+        if (store.data.first().server != null) refreshAll()
+    }
+
     /** Null shows the amount used instead of a percentage. */
     suspend fun setAllowance(id: ProviderId, allowance: Int?) {
         store.updateData { state ->

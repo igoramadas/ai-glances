@@ -164,7 +164,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
 private fun LeaveDemo(app: App, onDismiss: () -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.End) {
         Button({
-            app.scope.launch { app.disconnectServer() }
+            app.scope.launch { app.leaveDemo() }
             onDismiss()
         }) { Text(stringResource(R.string.demo_leave)) }
     }

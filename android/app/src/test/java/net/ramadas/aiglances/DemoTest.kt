@@ -183,6 +183,21 @@ class DemoTest {
     }
 
     @Test
+    fun `leaving the demo twice keeps the restored real server and its token`() = runTest {
+        val repository = repository()
+        repository.connectServer(URL, "token")
+        val real = state
+        requested.clear()
+        repository.connectServer(DEMO_ADDRESS, "")
+        repository.leaveDemo()
+        repository.leaveDemo()
+        assertEquals(real, state)
+        assertEquals(mapOf("server $URL" to "token"), credentials.keys)
+        repository.refresh(listOf(ProviderId.CLAUDE))
+        assertEquals(listOf("$URL/v1/usage"), requested)
+    }
+
+    @Test
     fun `connecting another server ends the demo and forgets the one before it`() = runTest {
         val repository = repository()
         repository.connectServer(URL, "token")

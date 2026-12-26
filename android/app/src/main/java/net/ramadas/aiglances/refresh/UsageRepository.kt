@@ -127,6 +127,11 @@ class UsageRepository(
         store.updateData { it.withoutServer() }
     }
 
+    /** Ends the demo and restores any server from before it. Calling it again after the demo has ended does nothing. */
+    suspend fun leaveDemo() {
+        store.updateData { if (it.server?.isDemo == true) it.withoutServer() else it }
+    }
+
     private suspend fun askServer() {
         val state = store.data.first()
         val server = state.server ?: return

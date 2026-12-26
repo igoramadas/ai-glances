@@ -107,7 +107,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (state.server?.isDemo == true) item {
-                Centered { DemoCard(ownKeys = state.accounts.values.any { !it.fromServer }) { app.scope.launch { app.disconnectServer() } } }
+                Centered { DemoCard(ownKeys = state.accounts.values.any { !it.fromServer }) { app.scope.launch { app.leaveDemo() } } }
             }
             item { Centered { SectionTitle(stringResource(R.string.section_widgets)) } }
             if (widgets.isEmpty()) {
