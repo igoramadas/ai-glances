@@ -62,10 +62,11 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(barColor.value as? String, "Teal")
         save("app-bar-color-chosen")
         app.buttons["Close"].firstMatch.tap()
-        let privacy = app.buttons["Privacy policy"]
-        for _ in 0..<8 where !(privacy.exists && privacy.isHittable) { app.swipeUp() }
-        find(privacy)
-        find(app.buttons["Source code"])
+        // The last row: a list doesn't create the rows below the screen.
+        let source = app.buttons["Source code"]
+        for _ in 0..<8 where !(source.exists && source.isHittable) { app.swipeUp() }
+        find(source)
+        find(app.buttons["Privacy policy"])
         save("app-about")
     }
 
