@@ -3,7 +3,9 @@ window.umamiBeforeSend = (type, payload) => {
 
   try {
     const url = new URL(payload.url, window.location.origin)
-    const prefix = `/${window.location.hostname}`
+    const hostname = window.location.hostname.replace(/^www\./, "")
+    const site = hostname == "ramadas.net" ? "home" : hostname.split(".")[0]
+    const prefix = `/${site}`
 
     if (url.pathname !== prefix && !url.pathname.startsWith(`${prefix}/`)) {
       url.pathname = `${prefix}${url.pathname}`
