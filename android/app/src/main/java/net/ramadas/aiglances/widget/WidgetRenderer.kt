@@ -76,8 +76,8 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             } else {
                 setImageViewResource(R.id.glass, if (rim) R.drawable.widget_glass else R.drawable.widget_glass_sheen)
             }
-            setViewVisibility(R.id.glass, View.VISIBLE)
         }
+        show(R.id.glass, config.theme == WidgetTheme.GLASS)
         show(R.id.border, config.borderStyle == BorderStyle.BLACK)
     }
 

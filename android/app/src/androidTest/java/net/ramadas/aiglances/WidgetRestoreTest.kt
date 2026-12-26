@@ -178,6 +178,14 @@ class WidgetRestoreTest {
                     }
                 }
             }
+            val reapplied = renderer.render(WidgetConfig(WidgetKind.SQUARE, theme = WidgetTheme.GLASS), emptyList(), size)
+                .apply(app, parent)
+            renderer.render(
+                WidgetConfig(WidgetKind.SQUARE, theme = WidgetTheme.MATERIAL, borderStyle = BorderStyle.NONE),
+                emptyList(),
+                size,
+            ).reapply(app, reapplied)
+            assertEquals(View.GONE, reapplied.findViewById<View>(R.id.glass).visibility)
         }
     }
 
