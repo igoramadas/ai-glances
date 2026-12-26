@@ -1,6 +1,6 @@
 # Read by Cloudflare Workers Static Assets. Other hosts can send the same headers.
 /*
-  Content-Security-Policy: default-src 'none'; script-src https://todeolho.ramadas.net; connect-src https://todeolho.ramadas.net; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://todeolho.ramadas.net; connect-src https://todeolho.ramadas.net; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=()
