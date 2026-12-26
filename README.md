@@ -41,7 +41,7 @@ The server also shows the figures on a password-protected [homepage](companion/R
 | ChatGPT | Yes, through Codex | No: OpenAI's sign-in for other apps doesn't include plan limits. | The limits of your plan, like 5-hour and weekly |
 | Antigravity | Yes, through its CLI | No: Google's terms don't allow its sign-in in other apps, and there is no API key for the quota. | 5-hour and weekly limits for each group of models |
 | Meta Muse Code | Yes, through its CLI | No: Meta's terms limit the subscription key to Muse Code itself. | 5-hour and weekly limits |
-| GitHub Copilot | Yes | Yes, [official API](https://docs.github.com/en/rest/billing/usage). A token with "Plan: read". | AI credits used this month. A percentage once you enter your plan's allowance, which GitHub doesn't report. Only for plans you pay for yourself. |
+| GitHub Copilot | Yes, through the Copilot CLI or with a token | Yes, [official API](https://docs.github.com/en/rest/billing/usage). A token with "Plan: read". | Monthly limit and AI credits used. With a token, only for plans you pay for yourself, and a percentage once you enter your plan's allowance, which that API doesn't report. |
 | OpenCode Go | Yes | Yes, [official API](https://opencode.ai/docs/go/) | 5-hour, weekly and monthly limits |
 | DeepSeek | Yes | Yes, [official API](https://api-docs.deepseek.com/api/get-user-balance) | Balance. DeepSeek is pay as you go and has no limits to show. |
 | Command Code | Yes | Yes, unofficial: the address its own command line app uses | 5-hour, weekly and monthly limits |

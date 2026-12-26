@@ -64,7 +64,7 @@ It asks for a password, which `npm run password` shows. To choose your own, set 
 | ChatGPT | `codex app-server`, [documented](https://learn.chatgpt.com/docs/app-server) | Codex, signed in with ChatGPT |
 | Antigravity | `agy usage --json`, [documented](https://antigravity.google/docs/cli/commands/usage/) | Antigravity CLI 1.5.22 or later, signed in with Google |
 | Meta Muse Code | `muse usage --json`, [documented](https://dev.meta.ai/docs/muse-code/subscriptions) without `--json` | Muse Code 1.4.13 or later, signed in |
-| GitHub Copilot | [Official API](https://docs.github.com/en/rest/billing/usage) | A fine-grained token with "Plan: read" |
+| GitHub Copilot | `account.getQuota` of the Copilot CLI, [documented](https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/usage-and-billing) for the Copilot SDK but marked experimental. With a key: the [official API](https://docs.github.com/en/rest/billing/usage). | Copilot CLI 1.0.100 or later, signed in. Or a fine-grained token with "Plan: read". |
 | OpenCode Go | [Official API](https://opencode.ai/docs/go/) | An API key |
 | DeepSeek | [Official API](https://api-docs.deepseek.com/api/get-user-balance) | An API key |
 | Command Code | Unofficial: the address its own command line app uses | An API key |
@@ -75,6 +75,8 @@ It asks for a password, which `npm run password` shows. To choose your own, set 
 | OpenRouter | [Official API](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key) | An API key from the account or workspace whose budgets you want to see |
 
 - The ones that are read with a command appear by themselves when it is installed for the user that runs the server. The server only runs the command. It never opens the tools' sign-in files.
+- GitHub Copilot is read from the account that `copilot` itself uses, also when an organization pays for it. It looks for a token in `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN`, then for its own sign-in, then for the one of the GitHub CLI. It reuses its last reading for about 5 minutes, so the figure can be that much older than `readAt`.
+- A Copilot `key` in the settings is used instead of the command. That API leaves out plans an organization pays for and doesn't report the allowance, so remove the key to get the percentage from the command.
 - None of these requests uses a model, so checking your usage doesn't use any of it. A tool that is too old to have the command is not asked, because it could take the word as a prompt.
 - Nothing is read until the app or the homepage asks, and then at most every 5 minutes.
 
@@ -110,7 +112,7 @@ It asks for a password, which `npm run password` shows. To choose your own, set 
 - `password`: opens the [homepage](#homepage). 12 to 200 characters.
 - `command`: where a command is, when it isn't on the `PATH`, in `~/.local/bin`, `/usr/local/bin` or `/opt/homebrew/bin`.
 - `false` turns a provider off.
-- `monthlyAllowance`: your Copilot plan's AI credits. GitHub doesn't report them, and without them you see credits instead of a percentage.
+- `monthlyAllowance`: your Copilot plan's AI credits, only for reading it with a `key`. GitHub's API doesn't report them, and without them you see credits instead of a percentage.
 
 Environment variables win over the file: `AIGLANCES_HOST`, `AIGLANCES_PORT`, `AIGLANCES_URL`, `AIGLANCES_TOKEN`, `AIGLANCES_PASSWORD`, and a key for each provider, like `AIGLANCES_KEY_OPENCODE_GO`. `AIGLANCES_CONFIG_DIR` moves the folder.
 
