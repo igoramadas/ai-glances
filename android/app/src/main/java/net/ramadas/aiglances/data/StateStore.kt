@@ -19,7 +19,7 @@ fun createStateStore(context: Context): DataStore<AppState> = DataStoreFactory.c
     produceFile = { context.dataStoreFile("state.json") },
 )
 
-private object StateSerializer : Serializer<AppState> {
+internal object StateSerializer : Serializer<AppState> {
     private val json = Json { ignoreUnknownKeys = true }
 
     override val defaultValue = AppState()

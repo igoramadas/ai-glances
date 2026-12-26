@@ -64,10 +64,16 @@ struct Formats: Sendable {
     /// "Resets 14:30", with the day when it isn't today. Nil when unknown or already past.
     func reset(_ meter: Meter) -> String? { meter.resetsAt.flatMap { $0 > now ? "Resets \(time($0))" : nil } }
 
+    /// "59m", "25h" or "4d" until the reset, for compact rows. One number with one unit: minutes, from 1 hour on hours, and
+    /// above 36 hours the nearest number of days.
     func resetDuration(_ meter: Meter) -> String? {
         guard let at = meter.resetsAt, at > now else { return nil }
-        let mins = max(1, Int(ceil(at.timeIntervalSince(now) / 60)))
-        return mins >= 60 ? "\(mins / 60)h" : "\(mins)m"
+        let minutes = Int(ceil(at.timeIntervalSince(now) / 60))
+        return switch minutes {
+        case ..<60: "\(minutes)m"
+        case ...(36 * 60): "\(minutes / 60)h"
+        default: "\((minutes + 12 * 60) / (24 * 60))d"
+        }
     }
 
     /// A shorter `reset` for narrow places: only the day, unless that is today.

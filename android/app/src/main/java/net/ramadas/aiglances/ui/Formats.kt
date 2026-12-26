@@ -18,6 +18,16 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
+/** One number with one unit: minutes, from 1 hour on hours, and above 36 hours the nearest number of days. */
+fun shortDuration(millis: Long): String {
+    val minutes = (millis + 59_999) / 60_000
+    return when {
+        minutes < 60 -> "${minutes}m"
+        minutes <= 36 * 60 -> "${minutes / 60}h"
+        else -> "${(minutes + 12 * 60) / (24 * 60)}d"
+    }
+}
+
 /** Texts shared by the app and the widgets. */
 class Formats(private val context: Context, private val now: Long = System.currentTimeMillis()) {
 
@@ -76,10 +86,8 @@ class Formats(private val context: Context, private val now: Long = System.curre
     fun reset(meter: Meter): String? =
         meter.resetsAt?.takeIf { it > now }?.let { context.getString(R.string.resets_at, time(it)) }
 
-    fun resetDuration(meter: Meter): String? = meter.resetsAt?.takeIf { it > now }?.let {
-        val mins = ((it - now + 59_999L) / 60_000L).coerceAtLeast(1L)
-        if (mins >= 60) "${mins / 60}h" else "${mins}m"
-    }
+    /** "59m", "25h" or "4d" until the reset, for compact rows. */
+    fun resetDuration(meter: Meter): String? = meter.resetsAt?.takeIf { it > now }?.let { shortDuration(it - now) }
 
     /** A shorter [reset] for narrow places: only the day, unless that is today. */
     fun resetDay(meter: Meter): String? = meter.resetsAt?.takeIf { it > now }?.let {

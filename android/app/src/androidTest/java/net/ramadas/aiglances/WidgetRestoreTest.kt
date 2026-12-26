@@ -272,12 +272,12 @@ class WidgetRestoreTest {
     }
 
     @Test
-    fun compactResetFormatsHoursOrRoundedUpMinutes() {
+    fun compactResetFormatsMinutesHoursOrDays() {
         val now = 100_000L
         val formats = Formats(app, now)
         fun reset(millis: Long) = formats.resetDuration(Meter(UsageWindow.WEEKLY, resetsAt = now + millis))
 
-        assertEquals("144h", reset(144 * 60 * 60_000L))
+        assertEquals("6d", reset(144 * 60 * 60_000L))
         assertEquals("1h", reset(60 * 60_000L))
         assertEquals("33m", reset(32 * 60_000L + 1))
         assertEquals("1m", reset(1))
@@ -316,7 +316,7 @@ class WidgetRestoreTest {
                 assertTrue(bars.first().width > 0)
                 assertEquals(1, bars.map { it.left to it.right }.distinct().size)
                 val details = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(R.id.row_detail) }
-                assertEquals(listOf("144h", "1h", "33m", ""), details.map { it.text.toString() })
+                assertEquals(listOf("6d", "1h", "33m", ""), details.map { it.text.toString() })
                 assertEquals(View.INVISIBLE, details.last().visibility)
                 for (detail in details.dropLast(1)) {
                     assertTrue(detail.width in px(38f)..px(38f) + 1)

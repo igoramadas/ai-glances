@@ -6,7 +6,7 @@ This page describes the Android app. The iOS app does the same; [its README](ios
 
 - **Square:** one provider, as a number or a pie.
 - **Bar:** one provider as a bar. Make it taller to see all of its limits.
-- **List:** several providers, one bar each. Default shows the provider name and usage above the bar. Compact puts the provider logo, bar and reset time on one line.
+- **List:** several providers, one bar each, in the order you choose. On Android, drag them when editing the widget. Default shows the provider name and usage above the bar. Compact puts the provider logo, bar and reset time on one line.
 
 Each widget has its own theme (Material or Glass), background color, transparency, limit to show and refresh interval. The app is one screen where you connect your providers and add or edit widgets.
 

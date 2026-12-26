@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.SizeF
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inspector.WindowInspector
 import android.widget.FrameLayout
 import androidx.core.net.toUri
@@ -34,6 +35,7 @@ import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
 import net.ramadas.aiglances.data.WidgetTheme
+import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.ui.MainActivity
 import net.ramadas.aiglances.ui.WidgetEditorActivity
 import net.ramadas.aiglances.widget.WidgetRenderer
@@ -141,6 +143,57 @@ class ScreenshotTest {
         open(MainActivity.intent(app))
         find(By.textContains("every 30 min"))
         save("settings-with-widgets")
+    }
+
+    /** Bars are put in order by dragging a handle or with a screen reader's actions, and the placed widget keeps that order. */
+    @Test
+    fun providerOrder() {
+        wallpaper(dark = false)
+        val start = state.defaultConfig(WidgetKind.LIST).providers
+        val (first, second, third) = start
+        for (night in listOf(false, true)) {
+            device.executeShellCommand("cmd uimode night " + if (night) "yes" else "no")
+            open(WidgetEditorActivity.create(app, WidgetKind.LIST))
+            find(By.desc("Remove ${Providers[first].name}"))
+            save("editor-order" + if (night) "-dark" else "")
+        }
+        device.executeShellCommand("cmd uimode night no")
+        open(WidgetEditorActivity.create(app, WidgetKind.LIST))
+        // The first bar goes below the second one, then the third one up twice, to the top.
+        val from = find(By.desc("Remove ${Providers[first].name}")).visibleCenter
+        val to = find(By.desc("Remove ${Providers[second].name}")).visibleCenter
+        val handle = (52 * app.resources.displayMetrics.density).toInt()
+        device.drag(handle, from.y, handle, to.y, 40)
+        find(By.desc("Remove ${Providers[first].name}"))
+        waitUntil("The drag moved nothing") { actionsOf(first).size == 2 }
+        repeat(2) {
+            SystemClock.sleep(500)
+            val (node, action) = actionsOf(third).first { it.second.label == "Move up" }
+            assertEquals(true, node.performAction(action.id))
+        }
+        waitUntil("The third bar isn't at the top") { actionsOf(third).map { it.second.label } == listOf("Move down") }
+        save("editor-order-changed")
+
+        val before = app.updater.placed().keys
+        find(By.text("Add")).click()
+        find(By.text(Pattern.compile("add to home screen|add automatically", Pattern.CASE_INSENSITIVE))).click()
+        waitUntil("The list was not placed") { app.updater.placed().size > before.size }
+        val id = (app.updater.placed().keys - before).single()
+        val expected = listOf(third, second, first) + start.drop(3)
+        waitUntil("The widget lost its order") { state.widgets[id]?.providers == expected }
+        // Opened again, the editor has the saved order.
+        open(WidgetEditorActivity.edit(app, id))
+        waitUntil("The editor lost the order") { actionsOf(third).map { it.second.label } == listOf("Move down") }
+    }
+
+    /** What a screen reader can do with a provider's row in the editor. */
+    private fun actionsOf(id: ProviderId): List<Pair<AccessibilityNodeInfo, AccessibilityNodeInfo.AccessibilityAction>> {
+        fun AccessibilityNodeInfo.all(): List<AccessibilityNodeInfo> =
+            listOf(this) + (0 until childCount).mapNotNull { getChild(it) }.flatMap { it.all() }
+        val row = instrumentation.uiAutomation.rootInActiveWindow?.all().orEmpty().firstOrNull { node ->
+            node.actionList.any { it.label?.startsWith("Move ") == true } && node.all().any { it.text?.toString() == Providers[id].name }
+        } ?: return emptyList()
+        return row.actionList.filter { it.label?.startsWith("Move ") == true }.map { row to it }
     }
 
     /**

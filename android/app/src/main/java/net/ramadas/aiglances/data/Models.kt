@@ -123,6 +123,7 @@ enum class AvatarStyle { LOGO, INITIALS }
 @Serializable
 data class WidgetConfig(
     val kind: WidgetKind,
+    /** In the order the widget shows them. */
     val providers: List<ProviderId> = emptyList(),
     /** Null shows the limit closest to running out. */
     val window: UsageWindow? = null,
@@ -141,6 +142,17 @@ data class WidgetConfig(
     val avatarStyle: AvatarStyle = AvatarStyle.LOGO,
 ) {
     val effectiveTransparency: Int get() = transparency ?: theme.defaultTransparency
+
+    /** Adds [id] at the end, or takes it out. The others keep their order. */
+    fun toggle(id: ProviderId) = copy(providers = if (id in providers) providers - id else providers + id)
+
+    /** Puts [id] at [index], or at the nearest end. */
+    fun move(id: ProviderId, index: Int): WidgetConfig {
+        if (id !in providers) return this
+        val others = providers - id
+        val at = index.coerceIn(0, others.size)
+        return copy(providers = others.take(at) + id + others.drop(at))
+    }
 
     companion object {
         const val DEFAULT_INTERVAL = 30
