@@ -84,7 +84,7 @@ enum DemoServer {
             // Paid with the same credits as its first limit counts.
             100 - (meters[0].percent ?? 0)
         } else {
-            balances[id].map { balance($0, old.last?.amount?.value, isFixed) }
+            balances[id].map { Self.balance($0, old.last?.amount?.value, isFixed) }
         }
         if let balance { meters.append(Meter(window: .balance, amount: Amount(value: balance, currency: "USD"))) }
         return UsageReport(meters: meters)
