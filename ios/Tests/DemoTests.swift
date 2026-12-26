@@ -191,6 +191,8 @@ struct DemoTests {
         var content = ProviderContent(provider: .antigravity, status: .ok, meters: [meter], isDemo: true)
         #expect(formats.labels(content, meter) == ["Demo · Claude and GPT · Weekly", "Demo · Weekly", "Demo"])
         #expect(formats.spoken(content, meter).hasPrefix("Antigravity, Demo, "))
+        // Views use them as identities, so none may come twice.
+        #expect(formats.labels(content, Meter(window: .weekly, percent: 61)) == ["Demo · Weekly", "Demo"])
         content.isDemo = false
         #expect(formats.labels(content, meter) == ["Claude and GPT · Weekly"])
         #expect(!formats.spoken(content, meter).contains("Demo"))

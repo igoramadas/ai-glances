@@ -116,7 +116,7 @@
     <string name="demo_start">Start demo</string>
     <string name="demo_leave">Leave demo</string>
     <string name="demo_title">You\'re in the demo</string>
-    <string name="demo_text">The figures here and in your widgets are made up. They change with every refresh, and nothing is sent anywhere.</string>
+    <string name="demo_text">The figures here and in your widgets are made up. They change with every refresh, and the demo sends nothing anywhere.</string>
     <string name="demo_own_keys">Only providers with your own key show real figures.</string>
     <string name="demo_provider">Demo, made-up figures</string>
 

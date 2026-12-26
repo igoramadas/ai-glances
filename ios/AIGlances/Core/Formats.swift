@@ -30,7 +30,8 @@ struct Formats: Sendable {
     /// Ways to write `label` in the demo, from long to short. Outside the demo there is only one.
     func labels(_ content: ProviderContent, _ meter: Meter) -> [String] {
         guard content.isDemo else { return [label(meter)] }
-        return [label(meter), window(meter.window)].map { "\(Self.demo) · \($0)" } + [Self.demo]
+        let names = meter.scope == nil ? [label(meter)] : [label(meter), window(meter.window)]
+        return names.map { "\(Self.demo) · \($0)" } + [Self.demo]
     }
 
     /// "68%", "$12.40" or "1,240 cr".

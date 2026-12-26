@@ -170,7 +170,7 @@ struct ServerView: View {
 
 /// What the app says about the demo in more than one place.
 enum Texts {
-    static let demo = "The figures here and in your widgets are made up. They change with every refresh, and nothing is sent anywhere."
+    static let demo = "The figures here and in your widgets are made up. They change with every refresh, and the demo sends nothing anywhere."
 
     static func keeps(_ server: Server) -> String { "\(server.url) stays saved and comes back when you leave the demo." }
 }
