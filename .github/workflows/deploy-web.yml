@@ -34,8 +34,10 @@ jobs:
           exit 1
 
       - name: Checkout
+        # Current master, so a re-run of an older job cannot put stale files back on Pages.
         uses: actions/checkout@v6
         with:
+          ref: master
           persist-credentials: false
 
       - name: Check the secrets
