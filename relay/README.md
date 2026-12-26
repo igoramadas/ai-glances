@@ -19,6 +19,8 @@ All `/v1/usage` requests need `Authorization: Bearer <token>`, where the token i
 
 ## Deploy
 
+Every push to master that changes `relay/` deploys it to Cloudflare Workers. To deploy the current master by hand, start the "Deploy Relay" workflow.
+
 The `ramadas.net` zone has to be on the same Cloudflare account. The free plan is enough to start: it includes 100,000 requests a day, and a computer makes about 100 to 300 uploads a day, plus what the phone asks. After that, the paid plan starts at $5 a month.
 
 ```bash
