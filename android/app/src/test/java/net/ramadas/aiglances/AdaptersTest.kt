@@ -15,6 +15,7 @@ import net.ramadas.aiglances.providers.Copilot
 import net.ramadas.aiglances.providers.DeepSeek
 import net.ramadas.aiglances.providers.Devin
 import net.ramadas.aiglances.providers.OpenCodeGo
+import net.ramadas.aiglances.providers.OpenRouter
 import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.providers.Route
 import net.ramadas.aiglances.providers.UsageAdapter
@@ -54,6 +55,43 @@ class AdaptersTest {
     }
 
     private fun failure(block: () -> Unit): UsageError = assertThrows(UsageException::class.java) { block() }.error
+
+    private fun openRouter(data: String, status: Int = 200) =
+        OpenRouter.read("https://openrouter.ai/api/v1/key" to """{"data":$data}""", status = status).meters
+
+    @Test
+    fun `openrouter keeps the tightest recurring budget per window`() {
+        val meters = openRouter("""{"budgets":[
+            {"reset_interval":"weekly","limit_usd":50,"spend_usd":10},
+            {"reset_interval":"daily","limit_usd":20,"spend_usd":10,"remaining_usd":10},
+            {"reset_interval":"daily","limit_usd":10,"spend_usd":5,"remaining_usd":5,"resets_at":"2026-12-24T00:00:00Z"},
+            {"reset_interval":"monthly","limit_usd":100,"spend_usd":75},
+            {"reset_interval":"weekly","limit_usd":10,"spend_usd":3},
+            {"reset_interval":"weekly","limit_usd":0,"spend_usd":0},
+            {"reset_interval":"never","limit_usd":5,"spend_usd":5}]}""")
+        assertEquals(
+            listOf(
+                Meter(UsageWindow.DAILY, 50.0, Amount(5.0, "USD", isUsed = true), millis("2026-12-24T00:00:00Z")),
+                Meter(UsageWindow.WEEKLY, 30.0, Amount(3.0, "USD", isUsed = true)),
+                Meter(UsageWindow.MONTHLY, 75.0, Amount(75.0, "USD", isUsed = true)),
+            ),
+            meters,
+        )
+    }
+
+    @Test
+    fun `openrouter falls back to the effective budget key limit balance or monthly spend`() {
+        assertEquals(listOf(Meter(UsageWindow.WEEKLY, 25.0, Amount(5.0, "USD", isUsed = true))),
+            openRouter("""{"budgets":[],"effective_budget":{"reset_interval":"weekly","limit_usd":20,"spend_usd":5}}"""))
+        assertEquals(listOf(Meter(UsageWindow.DAILY, 25.0, Amount(5.0, "USD", isUsed = true))),
+            openRouter("""{"limit":20,"limit_remaining":15,"limit_reset":"daily"}"""))
+        assertEquals(listOf(Meter(UsageWindow.BALANCE, amount = Amount(15.0, "USD"))),
+            openRouter("""{"limit":20,"limit_remaining":15,"limit_reset":null}"""))
+        assertEquals(listOf(Meter(UsageWindow.MONTHLY, amount = Amount(0.0, "USD", isUsed = true))),
+            openRouter("""{"usage_monthly":0}"""))
+        assertEquals(UsageError.UNREADABLE, failure { openRouter("""{"budgets":[]}""") })
+        assertEquals(UsageError.SIGN_IN, failure { openRouter("{}", status = 401) })
+    }
 
     // OpenCode Go: https://opencode.ai/docs/go/
 
@@ -404,7 +442,7 @@ class AdaptersTest {
     @Test
     fun `keys only go to the host named in the app`() {
         val adapters = Providers.all.filter { it.adapter != null }
-        assertEquals(7, adapters.size)
+        assertEquals(8, adapters.size)
         adapters.forEach { info ->
             requested.clear()
             runCatching { info.adapter!!.read("api.github.com/user" to """{"login":"monalisa"}""") }

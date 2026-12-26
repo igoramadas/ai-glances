@@ -7,6 +7,7 @@ import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BarColorMode
 import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
+import net.ramadas.aiglances.data.LogoColorMode
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
@@ -30,10 +31,21 @@ class WidgetPaletteTest {
         val saved = Json.decodeFromString<WidgetConfig>("""{"kind":"LIST"}""")
         assertEquals(BorderStyle.DEFAULT, saved.borderStyle)
         assertEquals(AvatarStyle.LOGO, saved.avatarStyle)
+        assertEquals(LogoColorMode.MONOCHROME, saved.logoColorMode)
         for (border in listOf(BorderStyle.BLACK, BorderStyle.NONE)) {
             val edited = saved.copy(borderStyle = border, avatarStyle = AvatarStyle.INITIALS)
             assertEquals(edited, Json.decodeFromString<WidgetConfig>(Json.encodeToString(edited)))
         }
+    }
+
+    @Test
+    fun `colored logos use the provider tint and preserve the setting when saved`() {
+        val colored = config.copy(logoColorMode = LogoColorMode.COLORED)
+        val custom = colored.copy(providerColors = mapOf(provider to 0x123456))
+        assertEquals(colored, Json.decodeFromString<WidgetConfig>(Json.encodeToString(colored)))
+        assertEquals(palette.onTrack, palette.logoColor(provider, config))
+        assertEquals(WidgetColor.Fixed(Providers[provider].defaultColor or 0xFF000000.toInt()), palette.logoColor(provider, colored))
+        assertEquals(WidgetColor.Fixed(0xFF123456.toInt()), palette.logoColor(provider, custom))
     }
 
     @Test

@@ -277,7 +277,7 @@ class ScreenshotTest {
             saveSecure("demo-typed")
             find(By.text("Start demo")).click()
             find(By.text("You're in the demo"))
-            assertEquals(11, state.accounts.size)
+            assertEquals(12, state.accounts.size)
 
             for (night in listOf(false, true)) {
                 device.executeShellCommand("cmd uimode night " + if (night) "yes" else "no")

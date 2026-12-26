@@ -62,10 +62,13 @@ struct WidgetPalette: Equatable, Sendable {
     var critical: RGB
     private var monochrome = false
     private let barColorMode: BarColorMode
+    private let logoColorMode: LogoColorMode
     private let providerColors: [ProviderId: Int]
     private let minimumProviderContrast: Double
 
     func level(_ percent: Double) -> RGB { percent >= Self.critical ? critical : percent >= Self.high ? high : accent }
+
+    func logoColor(_ info: ProviderInfo) -> RGB { logoColorMode == .colored ? RGB(info.defaultColor) : onTrack }
 
     func barColor(_ percent: Double, provider: ProviderId) -> RGB {
         if monochrome { return .white }
@@ -90,6 +93,7 @@ struct WidgetPalette: Equatable, Sendable {
 
     init(_ config: WidgetConfig, dark: Bool, providerColors: [ProviderId: Int] = [:]) {
         barColorMode = config.barColorMode
+        logoColorMode = config.logoColorMode
         self.providerColors = providerColors
         minimumProviderContrast = config.kind == .square && config.style == .number ? 4.5 : 3
         let isGlass = config.theme == .glass

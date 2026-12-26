@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** The AI services the app knows. Names are saved in the state file, so never rename an entry. */
 @Serializable
-enum class ProviderId { CLAUDE, CHATGPT, ANTIGRAVITY, META, COPILOT, OPENCODE_GO, COMMAND_CODE, DEEPSEEK, ZAI, DEVIN, CAPY, GROK }
+enum class ProviderId { CLAUDE, CHATGPT, ANTIGRAVITY, META, COPILOT, OPENCODE_GO, COMMAND_CODE, DEEPSEEK, ZAI, DEVIN, CAPY, GROK, OPENROUTER }
 
 @Serializable
 enum class UsageWindow { FIVE_HOUR, DAILY, WEEKLY, MONTHLY, BALANCE }
@@ -121,6 +121,9 @@ enum class BorderStyle { DEFAULT, BLACK, NONE }
 enum class AvatarStyle { LOGO, INITIALS }
 
 @Serializable
+enum class LogoColorMode { MONOCHROME, COLORED }
+
+@Serializable
 data class WidgetConfig(
     val kind: WidgetKind,
     /** In the order the widget shows them. */
@@ -140,6 +143,7 @@ data class WidgetConfig(
     val providerColors: Map<ProviderId, Int> = emptyMap(),
     val borderStyle: BorderStyle = BorderStyle.DEFAULT,
     val avatarStyle: AvatarStyle = AvatarStyle.LOGO,
+    val logoColorMode: LogoColorMode = LogoColorMode.MONOCHROME,
 ) {
     val effectiveTransparency: Int get() = transparency ?: theme.defaultTransparency
 

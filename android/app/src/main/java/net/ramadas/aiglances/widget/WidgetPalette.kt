@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.core.graphics.ColorUtils
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.BarColorMode
+import net.ramadas.aiglances.data.LogoColorMode
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
@@ -61,6 +62,13 @@ class WidgetPalette private constructor(
     private val knownFill: WidgetColor.DayNight,
     private val knownText: WidgetColor.DayNight,
 ) {
+    fun logoColor(provider: ProviderId, config: WidgetConfig): WidgetColor = when (config.logoColorMode) {
+        LogoColorMode.MONOCHROME -> onTrack
+        LogoColorMode.COLORED -> WidgetColor.Fixed(
+            (config.providerColors[provider] ?: Providers[provider].defaultColor) or 0xFF000000.toInt(),
+        )
+    }
+
     fun barColor(percent: Double, provider: ProviderId, config: WidgetConfig): WidgetColor = when {
         config.barColorMode == BarColorMode.PROVIDER -> {
             val color = (config.providerColors[provider] ?: Providers[provider].defaultColor) or 0xFF000000.toInt()

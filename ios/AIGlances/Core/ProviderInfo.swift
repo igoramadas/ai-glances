@@ -120,10 +120,18 @@ struct ProviderInfo: Identifiable, Sendable {
             host: "api.capy.ai"
         ),
         ProviderInfo(
-            id: .grok, name: "Cursor / Grok", monogram: "CG", logo: "provider_grok", defaultColor: 0x475065,
+            id: .grok, name: "Grok Build", monogram: "GB", logo: "provider_grok", defaultColor: 0x475065,
             route: .serverOnly, adapter: nil,
             link: "https://grok.com/dashboard",
-            notes: "The server runs “grok usage” on your computer, with the command line tool that Cursor and Grok share. One weekly limit covers both, and pay as you go has its own monthly limit. This app can't ask by itself: no API key can read the plan's limits."
+            notes: "The server runs “grok usage” with the Grok Build CLI on your computer. It shows weekly usage and the monthly limit for pay as you go. This app can't ask by itself: no API key can read the plan's limits."
+        ),
+        ProviderInfo(
+            id: .openrouter, name: "OpenRouter", monogram: "OR", logo: "provider_openrouter", defaultColor: 0x6467F2,
+            route: .official, adapter: OpenRouter.fetch,
+            link: "https://openrouter.ai/settings/keys",
+            notes: "Uses the official API to show usage against the daily, weekly and monthly budgets that apply to your key. Without a limit, it shows monthly key spending.",
+            steps: "Create an API key in the OpenRouter account or workspace whose budgets you want to see. Then paste it here.",
+            host: "openrouter.ai"
         ),
     ]
 }

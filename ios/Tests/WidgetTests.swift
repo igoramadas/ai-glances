@@ -231,6 +231,7 @@ struct WidgetPaletteTests {
         for kind in [WidgetKind.square, .bar, .list] {
             var config = WidgetConfig(kind: kind)
             #expect(config.avatarStyle == .logo)
+            #expect(config.logoColorMode == .monochrome)
             #expect(config.borderStyle == .standard)
             #expect(!config.showsGlassRim)
             config.theme = .glass
@@ -248,6 +249,14 @@ struct WidgetPaletteTests {
         #expect(info.avatarLogo(.initials) == nil)
         info.logo = nil
         #expect(info.avatarLogo(.logo) == nil)
+    }
+
+    @Test func logoColorUsesTheWidgetPaletteOrTheProviderColor() {
+        let info = ProviderInfo[.openrouter]
+        let monochrome = WidgetPalette(WidgetConfig(kind: .list), dark: false)
+        let colored = WidgetPalette(WidgetConfig(kind: .list, logoColorMode: .colored), dark: false)
+        #expect(monochrome.logoColor(info) == monochrome.onTrack)
+        #expect(colored.logoColor(info) == RGB(info.defaultColor))
     }
 
     /// 4.5:1 is the accessibility minimum for normal text, 3:1 for large text and shapes.

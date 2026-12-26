@@ -401,10 +401,11 @@ struct RepositoryTests {
         let demo = UsageRepository(store: store, credentials: DemoCredentials(), http: DemoHttp())
         #expect(try await demo.connectServer(DemoHttp.server, token: DemoHttp.key) == nil)
         #expect(try await demo.connect(.copilot, key: DemoHttp.key, monthlyAllowance: DemoHttp.allowance) == nil)
-        #expect(try state.connected == [.claude, .chatgpt, .antigravity, .copilot, .openCodeGo, .commandCode, .deepSeek, .zai, .devin, .capy, .grok])
+        #expect(try state.connected == [.claude, .chatgpt, .antigravity, .copilot, .openCodeGo, .commandCode, .deepSeek, .zai, .devin, .capy, .grok, .openrouter])
         #expect(try percent(.copilot) == 96)
         #expect(try state.usage[.zai]?.error == .onServer)
         #expect(try state.usage[.grok]?.report?.meters.last?.amount == Amount(value: 12, currency: "USD", isUsed: true))
+        #expect(try state.usage[.openrouter]?.report?.meters.map(\.window) == [.daily, .weekly, .monthly])
         #expect(try state.usage[.capy]?.report?.meters.last?.amount == Amount(value: 64, currency: "USD"))
         #expect(try Set(state.server!.missing.keys) == [.meta])
     }

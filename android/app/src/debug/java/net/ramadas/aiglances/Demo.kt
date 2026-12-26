@@ -23,7 +23,7 @@ import java.time.Instant
 object Demo {
     private val PROVIDERS = listOf(
         ProviderId.OPENCODE_GO, ProviderId.ZAI, ProviderId.COMMAND_CODE, ProviderId.COPILOT, ProviderId.DEEPSEEK,
-        ProviderId.DEVIN, ProviderId.CAPY,
+        ProviderId.DEVIN, ProviderId.CAPY, ProviderId.OPENROUTER,
     )
 
     private fun prefs(context: Context) = context.getSharedPreferences("demo", Context.MODE_PRIVATE)
@@ -111,6 +111,14 @@ object DemoHttp : Http {
             "api.deepseek.com" in url -> """
                 {"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"12.40",
                  "granted_balance":"0.00","topped_up_balance":"12.40"}]}"""
+            "openrouter.ai/api/v1/key" in url -> """
+                {"data":{"budgets":[
+                  {"scope":"workspace","limit_usd":5,"spend_usd":2,"remaining_usd":3,"reset_interval":"daily",
+                   "resets_at":"${iso(Duration.ofHours(14))}"},
+                  {"scope":"workspace","limit_usd":25,"spend_usd":13.5,"remaining_usd":11.5,"reset_interval":"weekly",
+                   "resets_at":"${iso(Duration.ofHours(82))}"},
+                  {"scope":"workspace","limit_usd":100,"spend_usd":63,"remaining_usd":37,"reset_interval":"monthly",
+                   "resets_at":"${iso(Duration.ofHours(260))}"}]}}"""
             "GetUserStatus" in url -> """
                 {"userStatus":{"planStatus":{"planInfo":{"planName":"Pro","billingStrategy":"BILLING_STRATEGY_QUOTA"},
                   "dailyQuotaRemainingPercent":27,"dailyQuotaResetAtUnix":"${seconds(Duration.ofHours(9))}",

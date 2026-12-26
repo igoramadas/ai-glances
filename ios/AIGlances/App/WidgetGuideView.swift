@@ -90,6 +90,9 @@ struct WidgetGuideView: View {
             LabeledContent("Theme", value: config.theme.name)
             LabeledContent("Border", value: border)
             LabeledContent("Provider icon", value: config.avatarStyle == .initials ? "Initials" : "Logo")
+            if config.avatarStyle == .logo {
+                LabeledContent("Logo color", value: config.logoColorMode == .colored ? "Colored" : "Monochrome")
+            }
             LabeledContent("Background", value: background)
             LabeledContent("Transparency", value: Formats().percent(Double(config.effectiveTransparency)))
             LabeledContent("Refresh every", value: Formats.interval(config.intervalMinutes))

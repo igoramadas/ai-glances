@@ -92,7 +92,7 @@ class DemoTest {
         online = false
         val repository = repository()
         assertNull(repository.connectServer(DEMO_ADDRESS, ""))
-        assertEquals(11, state.accounts.size)
+        assertEquals(12, state.accounts.size)
         assertEquals(setOf(ProviderId.META), state.server?.missing?.keys)
         assertTrue(ProviderId.entries.all { it in state.accounts == state.isDemo(it) })
 

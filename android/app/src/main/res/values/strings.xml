@@ -157,7 +157,8 @@
     <string name="notes_zai">Uses the same address as Z.ai\'s own usage plugin. It isn\'t in their API docs, so it may change or stop working. Z.ai limits the coding plan to supported tools; AI Glances only reads the quota and uses none of it.</string>
     <string name="notes_devin">Uses the same address as Devin\'s own command line and desktop apps. It isn\'t in their docs, so it may change or stop working. Their terms forbid scraping without naming this case. Devin\'s official API reports usage only for Enterprise plans.</string>
     <string name="notes_capy">Uses Capy\'s usage API. The figures are for your whole organization: credits from your plan and purchases, machine time and reviews.</string>
-    <string name="notes_grok">The server runs \"grok usage\" on your computer, with the command line tool that Cursor and Grok share. One weekly limit covers both, and pay as you go has its own monthly limit. This app can\'t ask by itself: no API key can read the plan\'s limits.</string>
+    <string name="notes_grok">The server runs \"grok usage\" with the Grok Build CLI on your computer. It shows weekly usage and the monthly limit for pay as you go. This app can\'t ask by itself: no API key can read the plan\'s limits.</string>
+    <string name="notes_openrouter">Uses the official API to show usage against the daily, weekly and monthly budgets that apply to your key. Without a limit, it shows monthly key spending.</string>
     <string name="steps_copilot">Create a token on GitHub. The link fills in the only permission it needs, \"Plan: read\". Then paste it here.</string>
     <string name="steps_opencode">In the OpenCode Console, create a personal API key in the workspace that has Go. Then paste it here.</string>
     <string name="steps_commandcode">Create an API key in Command Code\'s settings. Then paste it here.</string>
@@ -165,6 +166,7 @@
     <string name="steps_zai">Create an API key in the Z.ai console, with the account that has the coding plan. Then paste it here.</string>
     <string name="steps_devin">In Devin\'s settings, open Devin API, then PATs, and create a personal access token. It can do everything you can in Devin, so give it an expiration date. Then paste it here.</string>
     <string name="steps_capy">In Capy\'s API settings, create a key for a service user with the \"read_only\" role and access to all projects. A key for one project can\'t read the balance. Then paste it here.</string>
+    <string name="steps_openrouter">Create an API key in the OpenRouter account or workspace whose budgets you want to see. Then paste it here.</string>
 
     <!-- Widget editor -->
     <string name="new_widget">New widget</string>
@@ -198,6 +200,9 @@
     <string name="setting_avatar">Provider icon</string>
     <string name="avatar_logo">Logo</string>
     <string name="avatar_initials">Initials</string>
+    <string name="setting_logo_color">Logo color</string>
+    <string name="logo_monochrome">Monochrome</string>
+    <string name="logo_colored">Colored</string>
     <string name="theme_material">Material</string>
     <string name="theme_glass">Glass</string>
     <string name="setting_background">Background</string>

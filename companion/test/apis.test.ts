@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { limit } from "../src/json.ts"
 import type { ApiReader } from "../src/providers/index.ts"
 import { readCapy } from "../src/providers/capy.ts"
 import { readCommandCode } from "../src/providers/command-code.ts"
@@ -7,6 +8,7 @@ import { readCopilot } from "../src/providers/copilot.ts"
 import { readDeepSeek } from "../src/providers/deepseek.ts"
 import { readDevin } from "../src/providers/devin.ts"
 import { readOpenCodeGo } from "../src/providers/opencode-go.ts"
+import { readOpenRouter } from "../src/providers/openrouter.ts"
 import { readZai } from "../src/providers/zai.ts"
 import { UsageError, type ErrorCode } from "../src/types.ts"
 import { failsWith, fakeFetch, used } from "./helpers.ts"
@@ -16,6 +18,36 @@ import { failsWith, fakeFetch, used } from "./helpers.ts"
 const NOW = new Date("2026-12-23T12:00:00Z")
 const read = (reader: ApiReader, answers: Record<string, unknown>, monthlyAllowance: number | null = null, status = 200) =>
   reader(fakeFetch(answers, status).fetch, { key: "secret", monthlyAllowance }, NOW)
+
+const openRouter = (data: object, status = 200) => read(readOpenRouter, { "/api/v1/key": { data } }, null, status)
+const budget = (reset_interval: string, limit_usd: number, spend_usd: number, resets_at?: string) =>
+  ({ reset_interval, limit_usd, spend_usd, remaining_usd: limit_usd - spend_usd, resets_at })
+const usd = (value: number, kind: "used" | "left" = "used") => ({ value, unit: "USD", kind })
+
+test("openrouter keeps the tightest recurring budget per window", async () => {
+  const reset = "2026-12-24T00:00:00.000Z"
+  const budgets = [
+    budget("weekly", 50, 10), budget("daily", 20, 10), budget("daily", 10, 5, reset),
+    budget("monthly", 100, 75), budget("weekly", 10, 3), budget("weekly", 0, 0), budget("never", 5, 5),
+  ]
+  assert.deepEqual(await openRouter({ budgets }), [
+    limit("daily", { usedPercent: 50, amount: usd(5), resetsAt: reset }),
+    limit("weekly", { usedPercent: 30, amount: usd(3) }),
+    limit("monthly", { usedPercent: 75, amount: usd(75) }),
+  ])
+})
+
+test("openrouter falls back to the effective budget, key limit, balance or monthly spend", async () => {
+  assert.deepEqual(await openRouter({ budgets: [], effective_budget: budget("weekly", 20, 5) }),
+    [limit("weekly", { usedPercent: 25, amount: usd(5) })])
+  assert.deepEqual(await openRouter({ limit: 20, limit_remaining: 15, limit_reset: "daily", usage_daily: 9 }),
+    [limit("daily", { usedPercent: 25, amount: usd(5) })])
+  assert.deepEqual(await openRouter({ limit: 20, limit_remaining: 15, limit_reset: null }),
+    [limit("balance", { amount: usd(15, "left") })])
+  assert.deepEqual(await openRouter({ limit: null, usage_monthly: 0 }), [limit("monthly", { amount: usd(0) })])
+  await assert.rejects(openRouter({ budgets: [budget("daily", 0, 0)] }), failsWith("unreadable"))
+  await assert.rejects(openRouter({}, 401), failsWith("sign_in"))
+})
 
 test("opencode go reports the windows it got", async () => {
   const usage = {

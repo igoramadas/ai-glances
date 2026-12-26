@@ -23,6 +23,41 @@ struct AdaptersTests {
         return try await adapter(UsageRequest(key: "secret", now: date(now), identity: identity, monthlyAllowance: allowance), http)
     }
 
+    private func openRouter(_ data: String, status: Int = 200) async throws -> [Meter] {
+        try await read(OpenRouter.fetch, ["https://openrouter.ai/api/v1/key": #"{"data":\#(data)}"#], status: status).meters
+    }
+
+    @Test func openRouterKeepsTheTightestRecurringBudgetPerWindow() async throws {
+        let meters = try await openRouter("""
+            {"budgets":[
+              {"reset_interval":"weekly","limit_usd":50,"spend_usd":10},
+              {"reset_interval":"daily","limit_usd":20,"spend_usd":10,"remaining_usd":10},
+              {"reset_interval":"daily","limit_usd":10,"spend_usd":5,"remaining_usd":5,"resets_at":"2026-12-24T00:00:00Z"},
+              {"reset_interval":"monthly","limit_usd":100,"spend_usd":75},
+              {"reset_interval":"weekly","limit_usd":10,"spend_usd":3},
+              {"reset_interval":"weekly","limit_usd":0,"spend_usd":0},
+              {"reset_interval":"never","limit_usd":5,"spend_usd":5}]}
+            """)
+        #expect(meters == [
+            Meter(window: .daily, percent: 50, amount: Amount(value: 5, currency: "USD", isUsed: true), resetsAt: date("2026-12-24T00:00:00Z")),
+            Meter(window: .weekly, percent: 30, amount: Amount(value: 3, currency: "USD", isUsed: true)),
+            Meter(window: .monthly, percent: 75, amount: Amount(value: 75, currency: "USD", isUsed: true)),
+        ])
+    }
+
+    @Test func openRouterFallsBackToTheEffectiveBudgetKeyLimitBalanceOrMonthlySpend() async throws {
+        let weekly = #"{"budgets":[],"effective_budget":{"reset_interval":"weekly","limit_usd":20,"spend_usd":5}}"#
+        #expect(try await openRouter(weekly) == [Meter(window: .weekly, percent: 25, amount: Amount(value: 5, currency: "USD", isUsed: true))])
+        #expect(try await openRouter(#"{"limit":20,"limit_remaining":15,"limit_reset":"daily"}"#) ==
+            [Meter(window: .daily, percent: 25, amount: Amount(value: 5, currency: "USD", isUsed: true))])
+        #expect(try await openRouter(#"{"limit":20,"limit_remaining":15,"limit_reset":null}"#) ==
+            [Meter(window: .balance, amount: Amount(value: 15, currency: "USD"))])
+        #expect(try await openRouter(#"{"usage_monthly":0}"#) ==
+            [Meter(window: .monthly, amount: Amount(value: 0, currency: "USD", isUsed: true))])
+        #expect(await failure { _ = try await openRouter(#"{"budgets":[]}"#) } == .unreadable)
+        #expect(await failure { _ = try await openRouter("{}", status: 401) } == .signIn)
+    }
+
     // OpenCode Go: https://opencode.ai/docs/go/
 
     @Test func openCodeGoReportsItsThreeWindows() async throws {
@@ -275,7 +310,7 @@ struct AdaptersTests {
 
     @Test func keysOnlyGoToTheHostNamedInTheApp() async throws {
         let direct = ProviderInfo.all.filter { $0.adapter != nil }
-        #expect(direct.count == 7)
+        #expect(direct.count == 8)
         for info in direct {
             requested.value = []
             _ = try? await read(info.adapter!, ["api.github.com/user": #"{"login":"monalisa"}"#])

@@ -387,11 +387,12 @@ private struct ProviderAvatar: View {
         Group {
             if let logo = info.avatarLogo(style) {
                 Image(logo).renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
+                    .foregroundStyle(palette.logoColor(info).color)
             } else {
                 Text(info.monogram).font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(palette.onTrack.color)
             }
         }
-        .foregroundStyle(palette.onTrack.color)
         .frame(width: 22, height: 22)
         .background(palette.track.color, in: .circle)
         .accessibilityHidden(true)

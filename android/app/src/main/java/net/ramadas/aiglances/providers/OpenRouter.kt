@@ -1,0 +1,54 @@
+package net.ramadas.aiglances.providers
+
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import net.ramadas.aiglances.data.Amount
+import net.ramadas.aiglances.data.Http
+import net.ramadas.aiglances.data.Meter
+import net.ramadas.aiglances.data.UsageReport
+import net.ramadas.aiglances.data.UsageWindow
+import net.ramadas.aiglances.data.getJson
+
+/** Official: https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key. */
+object OpenRouter : UsageAdapter {
+    private val windows = mapOf("daily" to UsageWindow.DAILY, "weekly" to UsageWindow.WEEKLY, "monthly" to UsageWindow.MONTHLY)
+
+    override suspend fun fetch(request: UsageRequest, http: Http): UsageReport {
+        val data = http.getJson("https://openrouter.ai/api/v1/key", request.key).obj("data") ?: unreadable()
+        val budgets = data.array("budgets").orEmpty().filterIsInstance<JsonObject>().mapNotNull(::budget)
+            .ifEmpty { listOfNotNull(data.obj("effective_budget")?.let(::budget)) }
+        val meters = windows.values.mapNotNull { window ->
+            budgets.filter { it.meter.window == window }
+                .minWithOrNull(compareByDescending<Budget> { it.meter.percent }.thenBy { it.remaining })?.meter
+        }
+        if (meters.isNotEmpty()) return UsageReport(meters)
+
+        val cap = data.number("limit")
+        val remaining = data.number("limit_remaining")
+        if (cap != null && remaining != null) {
+            if (data["limit_reset"] == JsonNull) {
+                return UsageReport(listOf(Meter(UsageWindow.BALANCE, amount = Amount(remaining, "USD"))))
+            }
+            val window = windows[data.text("limit_reset")]
+            if (window != null) used(window, cap, cap - remaining)?.let { return UsageReport(listOf(it)) }
+        }
+        val monthly = data.number("usage_monthly") ?: unreadable()
+        return UsageReport(listOf(Meter(UsageWindow.MONTHLY, amount = Amount(monthly, "USD", isUsed = true))))
+    }
+
+    private data class Budget(val meter: Meter, val remaining: Double)
+
+    private fun budget(raw: JsonObject): Budget? {
+        val window = windows[raw.text("reset_interval")] ?: return null
+        val cap = raw.number("limit_usd") ?: return null
+        val spend = raw.number("spend_usd") ?: return null
+        val meter = used(window, cap, spend, raw["resets_at"].asInstant()) ?: return null
+        return Budget(meter, raw.number("remaining_usd") ?: cap - spend)
+    }
+
+    private fun used(window: UsageWindow, cap: Double, spend: Double, resetsAt: Long? = null): Meter? {
+        if (cap <= 0) return null
+        val percent = (spend / cap * 100).takeIf { it.isFinite() } ?: return null
+        return Meter(window, percent, Amount(spend, "USD", isUsed = true), resetsAt)
+    }
+}
