@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import net.ramadas.aiglances.data.Account
 import net.ramadas.aiglances.data.AppState
 import net.ramadas.aiglances.data.CredentialStore
+import net.ramadas.aiglances.data.DEMO_ADDRESS
 import net.ramadas.aiglances.data.Http
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.Server
@@ -27,6 +28,7 @@ import net.ramadas.aiglances.providers.CompanionServer
 import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.providers.UsageAdapter
 import net.ramadas.aiglances.providers.UsageRequest
+import kotlin.random.Random
 
 /**
  * Connects providers and the companion server, and keeps one shared reading per provider, however many widgets show it.
@@ -94,8 +96,15 @@ class UsageRepository(
         if (state.server != null) refreshServer()
     }
 
-    /** Checks the server at [url] and saves it only when it answers. Returns what went wrong, or null. */
+    /**
+     * Checks the server at [url] and saves it only when it answers. Returns what went wrong, or null. The demo needs no
+     * [token] and no connection.
+     */
     suspend fun connectServer(url: String, token: String): UsageError? {
+        if (url == DEMO_ADDRESS) {
+            store.updateData { it.withDemo(now(), Random) }
+            return null
+        }
         if (!isOnline()) return UsageError.OFFLINE
         val time = now()
         val readings = try {
@@ -104,20 +113,32 @@ class UsageRepository(
             return e.error
         }
         val server = Server(url, connectedAt = time)
-        store.data.first().server?.let { credentials.remove(it.keyName) }
+        val old = store.data.first()
+        listOfNotNull(old.server, old.paused?.server).forEach { credentials.remove(it.keyName) }
         credentials.set(server.keyName, token)
-        store.updateData { it.copy(server = server).withServerReadings(readings, time) }
+        // The demo's figures are no last figures of this server.
+        store.updateData { (if (it.server?.isDemo == true) it.withoutServer() else it).copy(server = server).withServerReadings(readings, time) }
         return null
     }
 
+    /** Deletes the server's token. The demo has none: when it ends, the server from before is connected again. */
     suspend fun disconnectServer() {
-        store.data.first().server?.let { credentials.remove(it.keyName) }
-        store.updateData { it.copy(server = null).withoutServerAccounts() }
+        store.data.first().server?.takeUnless { it.isDemo }?.let { credentials.remove(it.keyName) }
+        store.updateData { it.withoutServer() }
+    }
+
+    /** Ends the demo and restores any server from before it. Calling it again after the demo has ended does nothing. */
+    suspend fun leaveDemo() {
+        store.updateData { if (it.server?.isDemo == true) it.withoutServer() else it }
     }
 
     private suspend fun askServer() {
         val state = store.data.first()
         val server = state.server ?: return
+        if (server.isDemo) {
+            store.updateData { if (it.server?.isDemo == true) it.withNextDemoReadings(now(), Random) else it }
+            return
+        }
         val ids = state.accounts.filterValues { it.fromServer }.keys + server.missing.keys
         _refreshing.update { it + ids }
         try {

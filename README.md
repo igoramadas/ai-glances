@@ -26,6 +26,8 @@ Without a computer that is always on, you can give the app an API key for seven 
 
 AI Glances shows only what a provider reports. It never estimates a percentage.
 
+To try the app without a server or an account, tap "Set up the server" and type `demo` as the address. The app and its widgets then show made-up figures that change with every refresh, without using the network. "Leave demo" in the app removes them. A server you had connected comes back, and providers with your own key keep their real figures.
+
 The server also shows the figures on a password-protected [homepage](companion/README.md#homepage) for your browser.
 
 | Provider | Companion server | API key in the app | What it shows |
@@ -79,7 +81,7 @@ Each published version also gets a [GitHub Release](https://github.com/igoramada
 
 ### Demo mode
 
-Debug builds can run on sample accounts, without real keys:
+The [demo](#connect-your-providers) is in every build. Debug builds can also run on sample accounts with fixed figures, which go through the code for real keys:
 
 ```bash
 adb shell am start -n net.ramadas.aiglances/.DemoActivity

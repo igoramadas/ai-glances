@@ -32,6 +32,8 @@ data class ProviderContent(
     /** The limit to lead with, then the others in order of length. */
     val meters: List<Meter> = emptyList(),
     val fetchedAt: Long = 0,
+    /** The figures are made up. */
+    val isDemo: Boolean = false,
 ) {
     val main: Meter? get() = meters.firstOrNull()
 }
@@ -42,7 +44,7 @@ fun widgetContent(state: AppState, config: WidgetConfig, batterySaver: Boolean, 
         val record = state.usage[id]
         if (id !in state.accounts || record == null) return@map ProviderContent(id, Status.NOT_CONNECTED)
         val meters = record.report?.meters.orEmpty().leadBy(config.window)
-        ProviderContent(id, record.status(meters.firstOrNull(), config, batterySaver, now), meters, record.fetchedAt)
+        ProviderContent(id, record.status(meters.firstOrNull(), config, batterySaver, now), meters, record.fetchedAt, state.isDemo(id))
     }
 
 private fun UsageRecord.status(main: Meter?, config: WidgetConfig, batterySaver: Boolean, now: Long): Status = when {

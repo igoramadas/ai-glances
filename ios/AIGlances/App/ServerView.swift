@@ -18,16 +18,21 @@ struct ServerView: View {
     @State private var problem: String?
 
     private var url: String? { serverUrl(address) }
+    private var isDemo: Bool { url == DemoServer.address }
+    private var isComplete: Bool { isDemo || (!address.isEmpty && !token.isEmpty) }
 
     var body: some View {
         let server = model.state.server
         NavigationStack {
             Form {
                 Section {
-                    SheetHeader(title: "Companion server", subtitle: server?.url ?? "All your providers with one connection") {
+                    SheetHeader(title: "Companion server", subtitle: server.map(\.summary) ?? "All your providers with one connection") {
                         Glyph { Image(systemName: "server.rack") }
                     }
-                    if let server {
+                    if server?.isDemo == true {
+                        Text(Texts.demo)
+                        if let real = model.state.paused?.server { Text(Texts.keeps(real)) }
+                    } else if let server {
                         if let error = server.error { ProblemText(error.serverProblem(server.url)) }
                         else if !model.state.accounts.values.contains(where: \.fromServer) { Text("Connected, but no provider is set up there yet.") }
                         else if let time = server.fetchedAt { Text(Formats().updated(time)) }
@@ -35,7 +40,10 @@ struct ServerView: View {
                         Text("A small program for the computer where you use your AI tools. It reads the usage of all your providers there, and this app asks only that computer.")
                     }
                 }
-                if isEditing { form(server) } else if server != nil { actions }
+                // The demo has no address or token to change, and the server from before it is the one a new address replaces.
+                if isEditing { form(model.state.paused?.server ?? (server?.isDemo == true ? nil : server)) }
+                else if server?.isDemo == true { leaveDemo }
+                else if server != nil { actions }
             }
             .navigationTitle("Companion server")
             .navigationBarTitleDisplayMode(.inline)
@@ -43,7 +51,7 @@ struct ServerView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
                 if isEditing {
                     ToolbarItem(placement: .confirmationAction) {
-                        if isBusy { ProgressView() } else { Button("Connect", action: connect).disabled(address.isEmpty || token.isEmpty) }
+                        if isBusy { ProgressView() } else { Button(isDemo ? "Start demo" : "Connect", action: connect).disabled(!isComplete) }
                     }
                 }
             }
@@ -70,7 +78,8 @@ struct ServerView: View {
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .submitLabel(.next)
+                .submitLabel(isDemo ? .go : .next)
+                .onSubmit { if isDemo { connect() } }
                 .onChange(of: address) {
                     // The link itself can be pasted here too.
                     guard let pasted = SetupLink(address) else { return }
@@ -78,25 +87,50 @@ struct ServerView: View {
                     token = pasted.token
                 }
             // What was typed is completed, so say with what.
-            if let url, url != address.trimmingCharacters(in: .whitespaces) {
+            if let url, !isDemo, url != address.trimmingCharacters(in: .whitespaces) {
                 Text("Connects to \(url)").font(.footnote).foregroundStyle(.secondary)
             }
+            if isDemo, let problem { ProblemText(problem) }
         } header: {
             Text("Address")
-        }
-        Section {
-            SecretField(label: "Token", text: $token).onSubmit(connect)
-            if let problem { ProblemText(problem) }
-        } header: {
-            Text("Token")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                if let old = server?.url, let url, old != url { Text("This replaces \(old).") }
-                if url?.hasPrefix("http:") == true {
-                    Text("Plain HTTP isn't encrypted. That is usually fine on a home network or VPN you trust. On other Wi-Fi, a device at the same address could receive your token. HTTPS avoids that.")
+                if isDemo {
+                    Text("Starts the demo: made-up figures, without a server or a token.")
+                    if let server { Text(Texts.keeps(server)) }
+                    Text(verbatim: "For a server with this name, type its full address, like http://demo:8377.")
+                } else if address.isEmpty {
+                    Text("No server yet? Type “demo” to try the app with sample data.")
                 }
-                Text("The token is kept in this device's Keychain, never copied to another device, and sent only to this address.")
             }
+        }
+        if !isDemo {
+            Section {
+                SecretField(label: "Token", text: $token).onSubmit(connect)
+                if let problem { ProblemText(problem) }
+            } header: {
+                Text("Token")
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let old = server?.url, let url, old != url { Text("This replaces \(old).") }
+                    if url?.hasPrefix("http:") == true {
+                        Text("Plain HTTP isn't encrypted. That is usually fine on a home network or VPN you trust. On other Wi-Fi, a device at the same address could receive your token. HTTPS avoids that.")
+                    }
+                    Text("The token is kept in this device's Keychain, never copied to another device, and sent only to this address.")
+                }
+            }
+        }
+    }
+
+    private var leaveDemo: some View {
+        Section {
+            Button("Leave demo") {
+                Task {
+                    problem = await model.leaveDemo()
+                    if problem == nil { dismiss() }
+                }
+            }
+            if let problem { ProblemText(problem) }
         }
     }
 
@@ -119,7 +153,7 @@ struct ServerView: View {
     }
 
     private func connect() {
-        guard !isBusy, !address.isEmpty, !token.isEmpty else { return }
+        guard !isBusy, isComplete else { return }
         guard let url else {
             problem = "This isn't an address. It looks like 192.168.1.20:8377 or https://server.example."
             return
@@ -132,4 +166,16 @@ struct ServerView: View {
             if problem == nil { dismiss() }
         }
     }
+}
+
+/// What the app says about the demo in more than one place.
+enum Texts {
+    static let demo = "The figures here and in your widgets are made up. They change with every refresh, and the demo sends nothing anywhere."
+
+    static func keeps(_ server: Server) -> String { "\(server.url) stays saved and comes back when you leave the demo." }
+}
+
+extension Server {
+    /// Its address, or what the demo is.
+    var summary: String { isDemo ? "Made-up figures, no server" : url }
 }

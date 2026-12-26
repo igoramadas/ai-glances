@@ -99,9 +99,26 @@
     <string name="server_error_unavailable">The server didn\'t answer. Check that it\'s running, and that this phone is on its network or VPN.</string>
     <string name="server_error_unreadable">That isn\'t an AI Glances server, or its version doesn\'t match this app.</string>
     <string name="server_error_insecure">Plain HTTP works only on private networks. Use https://, or the server\'s address on your home network or VPN.</string>
+    <string name="server_demo_hint">No server yet? Type \"demo\" to try the app with sample data.</string>
     <string name="missing_on_server">Your server says: %1$s</string>
     <string name="use_own_key">Use an API key instead</string>
     <string name="own_key_wins">With a key here, this app asks %1$s directly instead of your server.</string>
+
+    <!-- Demo -->
+    <string name="demo">Demo</string>
+    <string name="demo_and">Demo · %1$s</string>
+    <string name="demo_partly">Partly demo</string>
+    <string name="name_demo">%1$s · Demo</string>
+    <string name="demo_summary">Made-up figures, no server</string>
+    <string name="demo_starts">Starts the demo: made-up figures, without a server or a token.</string>
+    <string name="demo_named_server">For a server with this name, type its full address, like http://demo:8377.</string>
+    <string name="demo_keeps_server">%1$s stays saved and comes back when you leave the demo.</string>
+    <string name="demo_start">Start demo</string>
+    <string name="demo_leave">Leave demo</string>
+    <string name="demo_title">You\'re in the demo</string>
+    <string name="demo_text">The figures here and in your widgets are made up. They change with every refresh, and the demo sends nothing anywhere.</string>
+    <string name="demo_own_keys">Only providers with your own key show real figures.</string>
+    <string name="demo_provider">Demo, made-up figures</string>
 
     <!-- Provider sheet -->
     <string name="api_key">API key</string>

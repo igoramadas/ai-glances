@@ -101,11 +101,24 @@ final class AppModel {
         }
     }
 
+    /// Also ends the demo. The server from before it then comes back, and its figures may be old.
     func disconnectServer() async -> String? {
-        await attempt {
+        let problem = await attempt {
             try await self.repository.disconnectServer()
             return nil
         }
+        if problem == nil, state.server != nil { Task { await refresh() } }
+        return problem
+    }
+
+    /// Ends the demo without touching a real server if it has already ended.
+    func leaveDemo() async -> String? {
+        let problem = await attempt {
+            try await self.repository.leaveDemo()
+            return nil
+        }
+        if problem == nil, state.server != nil { Task { await refresh() } }
+        return problem
     }
 
     func setAllowance(_ id: ProviderId, _ allowance: Int?) async -> String? {

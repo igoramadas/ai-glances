@@ -58,6 +58,8 @@ struct ProviderContent: Equatable, Sendable {
     /// The limit to lead with, then the others in order of length.
     var meters: [Meter] = []
     var fetchedAt: Date?
+    /// The figures are made up.
+    var isDemo = false
 
     var main: Meter? { meters.first }
     var needsAttention: Bool { [.signIn, .failed, .notConnected].contains(status) }
@@ -79,7 +81,7 @@ func widgetContent(_ state: AppState, _ config: WidgetConfig, lowPower: Bool, no
                 else { .ok }
             } else { .loading }
         }
-        return ProviderContent(provider: id, status: status, meters: meters, fetchedAt: record.fetchedAt)
+        return ProviderContent(provider: id, status: status, meters: meters, fetchedAt: record.fetchedAt, isDemo: state.isDemo(id))
     }
 }
 

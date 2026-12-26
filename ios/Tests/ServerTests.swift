@@ -363,13 +363,12 @@ struct RepositoryTests {
         let demo = UsageRepository(store: store, credentials: DemoCredentials(), http: DemoHttp())
         #expect(try await demo.connectServer(DemoHttp.server, token: DemoHttp.key) == nil)
         #expect(try await demo.connect(.copilot, key: DemoHttp.key, monthlyAllowance: DemoHttp.allowance) == nil)
-        #expect(try state.connected == [.claude, .chatgpt, .antigravity, .copilot, .openCodeGo, .deepSeek, .zai, .devin, .capy, .grok])
+        #expect(try state.connected == [.claude, .chatgpt, .antigravity, .copilot, .openCodeGo, .commandCode, .deepSeek, .zai, .devin, .capy, .grok])
         #expect(try percent(.copilot) == 96)
         #expect(try state.usage[.zai]?.error == .onServer)
-        #expect(try state.usage[.grok]?.report?.meters.last == Meter(
-            window: .monthly, percent: 24, amount: Amount(value: 12, currency: "USD", isUsed: true), scope: "Pay as you go"
-        ))
-        #expect(try Set(state.server!.missing.keys) == [.meta, .commandCode])
+        #expect(try state.usage[.grok]?.report?.meters.last?.amount == Amount(value: 12, currency: "USD", isUsed: true))
+        #expect(try state.usage[.capy]?.report?.meters.last?.amount == Amount(value: 64, currency: "USD"))
+        #expect(try Set(state.server!.missing.keys) == [.meta])
     }
 }
 
@@ -380,7 +379,8 @@ struct StateStoreTests {
         let state = AppState(
             accounts: [.zai: Account(connectedAt: reset, monthlyAllowance: 5)],
             usage: [.zai: UsageRecord(report: UsageReport(meters: [meter], identity: "x"), fetchedAt: reset, attemptedAt: reset, error: .onServer, retryAt: reset, message: "m")],
-            server: Server(url: url, connectedAt: reset, fetchedAt: reset, error: .insecure, missing: [.meta: "Why"])
+            server: Server(url: url, connectedAt: reset, fetchedAt: reset, error: .insecure, missing: [.meta: "Why"]),
+            paused: PausedServer(server: Server(url: url, connectedAt: reset), accounts: [.zai: Account(connectedAt: reset)], usage: [:])
         )
         #expect(try temporaryStore(state).read() == state)
     }

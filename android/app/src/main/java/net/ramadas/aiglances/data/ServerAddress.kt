@@ -26,11 +26,15 @@ class SetupLink(val url: String, val token: String) {
 
 private const val DEFAULT_PORT = 8377
 
+/** Typed as the server's address, this starts the demo. A server with this name needs its full address: http://demo:8377. */
+const val DEMO_ADDRESS = "demo"
+
 /**
  * Completes what was typed to an address without a slash at the end, or returns null when it can't be one. Without
  * "http://" or "https://", a private address gets HTTP and the server's usual port, and any other one HTTPS.
  */
 fun serverUrl(typed: String): String? {
+    if (typed.trim().equals(DEMO_ADDRESS, ignoreCase = true)) return DEMO_ADDRESS
     val text = typed.trim().trimEnd('/')
     if ("://" !in text) {
         val url = "https://$text".toUriOrNull()?.takeIf { it.host != null } ?: return null

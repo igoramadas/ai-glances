@@ -80,7 +80,7 @@ data class Account(
     val fromServer: Boolean = false,
 )
 
-/** The connected companion server. Its token is in [CredentialStore]. */
+/** The connected companion server. Its token is in [CredentialStore]. The demo is one too, with [DEMO_ADDRESS] and no token. */
 @Serializable
 data class Server(
     val url: String,
@@ -91,7 +91,13 @@ data class Server(
     val error: UsageError? = null,
     /** Providers that aren't set up on the server, with its reason. */
     val missing: Map<ProviderId, String> = emptyMap(),
-)
+) {
+    val isDemo: Boolean get() = url == DEMO_ADDRESS
+}
+
+/** The real server and its last figures, kept for when the demo ends. Its token stays in [CredentialStore]. */
+@Serializable
+data class PausedServer(val server: Server, val accounts: Map<ProviderId, Account>, val usage: Map<ProviderId, UsageRecord>)
 
 @Serializable
 enum class WidgetKind { SQUARE, BAR, LIST }
@@ -151,7 +157,12 @@ data class AppState(
     /** Keyed by app widget ID. */
     val widgets: Map<Int, WidgetConfig> = emptyMap(),
     val server: Server? = null,
+    /** Only while the demo runs. */
+    val paused: PausedServer? = null,
 ) {
+    /** Whether the figures of [id] are made up. A provider with its own key shows real ones, also during the demo. */
+    fun isDemo(id: ProviderId): Boolean = server?.isDemo == true && accounts[id]?.fromServer == true
+
     /** What a widget shows before it was set up: the first connected provider, or all of them in a list. */
     fun defaultConfig(kind: WidgetKind): WidgetConfig {
         val connected = accounts.entries.sortedBy { it.value.connectedAt }.map { it.key }

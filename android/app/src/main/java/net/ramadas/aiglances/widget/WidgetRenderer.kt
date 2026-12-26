@@ -130,10 +130,10 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
 
         val detail = when {
             item == null -> context.getString(R.string.choose_provider)
-            status != null -> status
-            pie && small -> "${formats.value(meter)} ${formats.label(meter)}"
+            status != null -> if (item.isDemo) context.getString(R.string.demo_and, status) else status
+            pie && small -> label(item, meter, size.width - 2 * PADDING - 4, before = "${formats.value(meter)} ")
             else -> listOfNotNull(
-                formats.label(meter!!),
+                label(item, meter!!, size.width - 2 * PADDING - 4),
                 listOfNotNull(formats.reset(meter), formats.resetDay(meter)).takeIf { config.showReset && !small }
                     ?.let { fitting(it, size.width - 2 * PADDING - 4) },
             ).joinToString("\n")
@@ -155,7 +155,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.header, expanded)
         if (expanded) {
             badge(item, palette, config.avatarStyle)
-            text(R.id.name, Providers[item.provider].name, palette.text)
+            val name = Providers[item.provider].name
+            val title = if (item.isDemo) context.getString(R.string.name_demo, name) else name
+            text(R.id.name, if (textWidth(title, 14f, bold = true) <= width - BADGE) title else name, palette.text)
             item.meters.take(fits).sortedBy { it.window }.forEach { meter ->
                 addView(R.id.rows, meterRow(config, item, meter, palette, width, Row.LIMIT))
             }
@@ -191,7 +193,12 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         // The oldest reading, so that the time holds for every row.
         val updated = content.filter { it.status == Status.OK }.minOfOrNull { it.fetchedAt }?.let(formats::updated)
         val hidden = (content.size - fits).takeIf { it > 0 }?.let { context.getString(R.string.more_providers, it) }
-        text(R.id.footer, listOfNotNull(updated, hidden).joinToString(" · "), palette.textSecondary)
+        val demo = when {
+            content.none { it.isDemo } -> null
+            content.all { it.isDemo } -> R.string.demo
+            else -> R.string.demo_partly
+        }
+        text(R.id.footer, listOfNotNull(demo?.let(context::getString), updated, hidden).joinToString(" · "), palette.textSecondary)
     }
 
     private enum class Row {
@@ -233,10 +240,12 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         if (showBadge) badge(item, palette, config.avatarStyle)
         text(R.id.row_name, title, palette.text)
 
-        val prefix = label.takeIf { named }
+        // A list says it once, in its footer.
+        val demo = if (named && item.isDemo && config.kind == WidgetKind.BAR) context.getString(R.string.demo) else null
+        val prefix = listOfNotNull(demo, label.takeIf { named }).joinToString(" · ").ifEmpty { null }
         val resets = if (config.showReset && meter != null) listOf(formats.reset(meter), formats.resetDay(meter)) else listOf()
-        val details = formats.status(item)?.let(::listOf)
-            ?: (resets + null).map { listOfNotNull(prefix, it).joinToString(" · ") }
+        val details = formats.status(item)?.let { listOf(listOfNotNull(demo, it).joinToString(" · ")) }
+            ?: ((resets + null).map { listOfNotNull(prefix, it).joinToString(" · ") } + listOfNotNull(demo))
         // The longest text that fits, so that nothing ends in dots halfway through a time.
         val room = if (below) width else space - if (showBadge) BADGE else 0f
         val detail = if (room > MIN_DETAIL) fitting(details, room).orEmpty() else ""
@@ -273,6 +282,14 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             if (percent != null) progress(percent, palette.barColor(percent, item.provider, config), palette.track)
             setContentDescription(R.id.row, describe(item, if (value != null) status else detail, meter))
         }
+
+    /** The name of the limit. In the demo it also says so, if need be without what the limit covers. */
+    private fun label(item: ProviderContent, meter: Meter, room: Float, before: String = ""): String {
+        val label = formats.label(meter)
+        if (!item.isDemo) return before + label
+        val texts = listOf(label, formats.window(meter.window)).map { before + context.getString(R.string.demo_and, it) }
+        return fitting(texts, room, fallback = before + context.getString(R.string.demo))!!
+    }
 
     /** The first of [texts], from long to short, that fits in [width]. */
     private fun fitting(texts: List<String>, width: Float, fallback: String? = texts.lastOrNull()): String? =
@@ -325,6 +342,8 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
 
     private fun describe(item: ProviderContent?, detail: String?, meter: Meter? = item?.main): String = listOfNotNull(
         item?.let { Providers[it.provider].name },
+        // Otherwise the detail says it.
+        if (item?.isDemo == true && detail == null) context.getString(R.string.demo) else null,
         meter?.let(formats::label),
         meter?.let(formats::value),
         detail ?: item?.let(formats::status) ?: meter?.let(formats::reset),

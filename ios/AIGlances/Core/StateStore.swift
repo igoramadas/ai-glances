@@ -100,8 +100,18 @@ extension AppState {
         }
     }
 
+    /// Disconnects the server. After the demo, the real one is back with the figures it had.
     mutating func removeServer() {
-        server = nil
+        removeServerAccounts()
+        server = paused?.server
+        if let paused {
+            accounts.merge(paused.accounts) { own, _ in own }
+            usage.merge(paused.usage) { own, _ in own }
+        }
+        paused = nil
+    }
+
+    mutating func removeServerAccounts() {
         accounts = accounts.filter { !$0.value.fromServer }
         usage = usage.filter { accounts[$0.key] != nil }
     }

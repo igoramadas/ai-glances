@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.ramadas.aiglances.App
 import net.ramadas.aiglances.R
+import net.ramadas.aiglances.data.AppState
+import net.ramadas.aiglances.data.DEMO_ADDRESS
 import net.ramadas.aiglances.data.Server
 import net.ramadas.aiglances.data.SetupLink
 import net.ramadas.aiglances.data.UsageError
@@ -41,25 +43,38 @@ private const val GUIDE = "https://github.com/igoramadas/ai-glances/tree/master/
 
 /** Connects the companion server, or shows the one that is connected. */
 @Composable
-fun ServerSheet(app: App, setup: ServerSetup, server: Server?, providerCount: Int, onDismiss: () -> Unit) {
+fun ServerSheet(app: App, setup: ServerSetup, state: AppState, onDismiss: () -> Unit) {
+    val server = state.server
     var editing by remember { mutableStateOf(server == null || setup.link != null || server.error == UsageError.SIGN_IN) }
     SetupSheet(secure = editing, onDismiss) {
         SheetHeader(
             stringResource(R.string.server),
-            server?.url ?: stringResource(R.string.server_summary),
+            when {
+                server == null -> stringResource(R.string.server_summary)
+                server.isDemo -> stringResource(R.string.demo_summary)
+                else -> server.url
+            },
             icon = { ServerGlyph(connected = server != null) },
         )
-        if (server != null) {
+        if (server?.isDemo == true) {
+            Text(stringResource(R.string.demo_text), style = MaterialTheme.typography.bodyMedium)
+            state.paused?.let { Text(stringResource(R.string.demo_keeps_server, it.server.url), style = MaterialTheme.typography.bodyMedium) }
+        } else if (server != null) {
             val context = LocalContext.current
             if (server.error != null) ErrorText(stringResource(serverErrorText(server.error)))
             else Text(
-                if (providerCount == 0) stringResource(R.string.server_empty) else Formats(context).updated(server.fetchedAt),
+                if (state.accounts.values.none { it.fromServer }) stringResource(R.string.server_empty) else Formats(context).updated(server.fetchedAt),
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
             Text(stringResource(R.string.server_intro), style = MaterialTheme.typography.bodyMedium)
         }
-        if (editing) ServerForm(app, setup.link, server, onDismiss) else ServerActions(app, onChange = { editing = true }, onDismiss)
+        when {
+            // The demo has no address or token to change, and the server from before it is the one a new address replaces.
+            editing -> ServerForm(app, setup.link, state.paused?.server ?: server?.takeUnless { it.isDemo }, onDismiss)
+            server?.isDemo == true -> LeaveDemo(app, onDismiss)
+            else -> ServerActions(app, onChange = { editing = true }, onDismiss)
+        }
     }
 }
 
@@ -73,9 +88,11 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
     var addressFailed by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<UsageError?>(null) }
     val url = serverUrl(address)
+    val isDemo = url == DEMO_ADDRESS
+    val isComplete = address.isNotBlank() && (isDemo || token.isNotBlank())
 
     fun submit() {
-        if (checking || address.isBlank() || token.isBlank()) return
+        if (checking || !isComplete) return
         addressFailed = url == null
         failure = null
         if (url == null) return
@@ -110,19 +127,24 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         placeholder = { Text(stringResource(R.string.server_address_hint)) },
         supportingText = when {
             addressFailed -> { { ErrorText(stringResource(R.string.server_address_error)) } }
+            address.isBlank() -> { { Text(stringResource(R.string.server_demo_hint)) } }
+            isDemo -> { { Text(stringResource(R.string.demo_starts)) } }
             // What was typed is completed, so say with what.
             url != null && url != address.trim() -> { { Text(stringResource(R.string.server_connects_to, url)) } }
             else -> null
         },
         isError = addressFailed,
         singleLine = true,
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = if (isDemo) ImeAction.Go else ImeAction.Next),
+        keyboardActions = KeyboardActions(onGo = { submit() }),
     )
-    SecretField(
+    if (!isDemo) SecretField(
         stringResource(R.string.server_token), token, { token = it },
         failure?.let { stringResource(serverErrorText(it)) }, ::submit,
     )
-    val notes = listOfNotNull(
+    val notes = if (isDemo) listOfNotNull(
+        server?.let { stringResource(R.string.demo_keeps_server, it.url) }, stringResource(R.string.demo_named_server),
+    ) else listOfNotNull(
         server?.url?.takeIf { url != null && it != url }?.let { stringResource(R.string.server_replaces, it) },
         stringResource(R.string.server_http_warning).takeIf { url?.startsWith("http:") == true },
         stringResource(R.string.server_privacy),
@@ -131,10 +153,20 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
-        Button(::submit, enabled = address.isNotBlank() && token.isNotBlank() && !checking) {
+        Button(::submit, enabled = isComplete && !checking) {
             if (checking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text(stringResource(R.string.connect))
+            else Text(stringResource(if (isDemo) R.string.demo_start else R.string.connect))
         }
+    }
+}
+
+@Composable
+private fun LeaveDemo(app: App, onDismiss: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), Arrangement.End) {
+        Button({
+            app.scope.launch { app.leaveDemo() }
+            onDismiss()
+        }) { Text(stringResource(R.string.demo_leave)) }
     }
 }
 
@@ -156,10 +188,7 @@ private fun ServerActions(app: App, onChange: () -> Unit, onDismiss: () -> Unit)
             stringResource(R.string.server_disconnect_title),
             stringResource(R.string.server_disconnect_text),
             onConfirm = {
-                app.scope.launch {
-                    app.usage.disconnectServer()
-                    app.accountsChanged()
-                }
+                app.scope.launch { app.disconnectServer() }
                 onDismiss()
             },
             onDismiss = { confirming = false },
