@@ -51,8 +51,16 @@ final class ScreenshotTests: XCTestCase {
         for _ in 0..<6 where !(copilot.exists && copilot.isHittable) { app.swipeUp() }
         save("app-providers")
         copilot.tap()
-        find(app.buttons["Replace key"])
+        let barColor = find(button("Bar color"))
         save("app-copilot")
+        // On a page of its own, because a menu leaves out the swatches.
+        barColor.tap()
+        find(app.navigationBars["Bar color"])
+        save("app-bar-color")
+        tap("Teal")
+        find(app.navigationBars["GitHub Copilot"])
+        XCTAssertEqual(barColor.value as? String, "Teal")
+        save("app-bar-color-chosen")
     }
 
     func testWidgets() {
