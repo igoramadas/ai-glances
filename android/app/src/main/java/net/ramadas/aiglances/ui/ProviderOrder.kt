@@ -140,7 +140,7 @@ fun ProviderOrder(
                 val place by animateFloatAsState(index * row, if (drag.id == null || moved) snap() else spring(stiffness = 700f))
                 OrderRow(
                     name = Providers[id].name,
-                    monogram = { Monogram(Providers[id], size = 32.dp) },
+                    monogram = { Monogram(Providers[id]) },
                     lifted = moved && drag.isHeld,
                     position = if (several) index to providers.size else null,
                     onMove = { to ->
