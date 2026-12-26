@@ -126,7 +126,7 @@ struct ServerView: View {
         Section {
             Button("Leave demo") {
                 Task {
-                    problem = await model.disconnectServer()
+                    problem = await model.leaveDemo()
                     if problem == nil { dismiss() }
                 }
             }

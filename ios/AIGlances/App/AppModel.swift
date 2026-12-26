@@ -111,6 +111,16 @@ final class AppModel {
         return problem
     }
 
+    /// Ends the demo without touching a real server if it has already ended.
+    func leaveDemo() async -> String? {
+        let problem = await attempt {
+            try await self.repository.leaveDemo()
+            return nil
+        }
+        if problem == nil, state.server != nil { Task { await refresh() } }
+        return problem
+    }
+
     func setAllowance(_ id: ProviderId, _ allowance: Int?) async -> String? {
         await attempt {
             try await self.repository.setAllowance(id, allowance)

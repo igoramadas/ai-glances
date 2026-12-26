@@ -128,6 +128,11 @@ actor UsageRepository {
         try store.update { $0.removeServer() }
     }
 
+    /// Ends the demo and restores any server from before it. Calling it again after the demo has ended does nothing.
+    func leaveDemo() throws {
+        try store.update { if $0.server?.isDemo == true { $0.removeServer() } }
+    }
+
     private func askServer() async throws {
         guard let server = try store.read().server else { return }
         let time = now()

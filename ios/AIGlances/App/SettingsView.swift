@@ -69,7 +69,7 @@ struct SettingsView: View {
                 Text(Texts.demo + (model.state.accounts.values.contains { !$0.fromServer } ? " Only providers with your own key show real figures." : ""))
                     .font(.subheadline)
             }
-            Button("Leave demo") { Task { problem = await model.disconnectServer() } }.fontWeight(.semibold)
+            Button("Leave demo") { Task { problem = await model.leaveDemo() } }.fontWeight(.semibold)
             if let problem { ProblemText(problem) }
         }
         .listRowBackground(Color.accentColor.opacity(0.15))

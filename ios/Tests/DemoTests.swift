@@ -146,6 +146,20 @@ struct DemoTests {
         #expect(requested.value == ["\(url)/v1/usage"])
     }
 
+    @Test func leavingTheDemoTwiceKeepsTheRestoredRealServerAndItsToken() async throws {
+        let repository = repository()
+        _ = try await repository.connectServer(url, token: "token")
+        let real = try state
+        requested.value = []
+        _ = try await repository.connectServer(DemoServer.address, token: "")
+        try await repository.leaveDemo()
+        try await repository.leaveDemo()
+        #expect(try state == real)
+        #expect(credentials.keys.value == ["server \(url)": "token"])
+        try await repository.refresh([.claude])
+        #expect(requested.value == ["\(url)/v1/usage"])
+    }
+
     @Test func connectingAnotherServerEndsTheDemoAndForgetsTheOneBeforeIt() async throws {
         let repository = repository()
         _ = try await repository.connectServer(url, token: "token")
