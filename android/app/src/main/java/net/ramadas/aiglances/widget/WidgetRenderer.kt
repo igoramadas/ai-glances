@@ -96,7 +96,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.header, item != null && !small)
         if (small) show(R.id.refresh, false)
         if (item != null) {
-            badge(item, palette, config.avatarStyle)
+            badge(item, palette, config)
             text(R.id.name, Providers[item.provider].name, palette.text)
             // Give the full name priority on narrow widgets.
             val room = size.width - 2 * PADDING - 19
@@ -154,7 +154,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         val expanded = fits >= 2 && item.meters.size >= 2
         show(R.id.header, expanded)
         if (expanded) {
-            badge(item, palette, config.avatarStyle)
+            badge(item, palette, config)
             val name = Providers[item.provider].name
             val title = if (item.isDemo) context.getString(R.string.name_demo, name) else name
             text(R.id.name, if (textWidth(title, 14f, bold = true) <= width - BADGE) title else name, palette.text)
@@ -237,7 +237,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
                 TypedValue.COMPLEX_UNIT_DIP,
             )
         }
-        if (showBadge) badge(item, palette, config.avatarStyle)
+        if (showBadge) badge(item, palette, config)
         text(R.id.row_name, title, palette.text)
 
         // A list says it once, in its footer.
@@ -261,7 +261,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
 
     private fun compactRow(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, width: Float) =
         RemoteViews(context.packageName, R.layout.widget_row_compact).apply {
-            badge(item, palette, config.avatarStyle)
+            badge(item, palette, config)
             val meter = item.main
             val percent = meter?.percent
             val status = formats.status(item)
@@ -321,18 +321,20 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             text(R.id.row_value, "", palette.text)
         }
 
-    private fun RemoteViews.badge(item: ProviderContent, palette: WidgetPalette, style: AvatarStyle) {
+    private fun RemoteViews.badge(item: ProviderContent, palette: WidgetPalette, config: WidgetConfig) {
         val info = Providers[item.provider]
-        val logo = info.logo.takeIf { style == AvatarStyle.LOGO }
+        val logo = info.logo.takeIf { config.avatarStyle == AvatarStyle.LOGO }
         show(R.id.badge_logo, logo != null)
         show(R.id.badge_monogram, logo == null)
         if (logo != null) {
+            val colors = palette.logoColors(item.provider, config)
             setImageViewResource(R.id.badge_logo, logo)
-            palette.onTrack.set(this, R.id.badge_logo, "setColorFilter")
+            colors.tint.set(this, R.id.badge_logo, "setColorFilter")
+            colors.background.setList(this, R.id.badge, "setBackgroundTintList")
         } else {
             text(R.id.badge_monogram, info.monogram, palette.onTrack)
+            palette.track.setList(this, R.id.badge, "setBackgroundTintList")
         }
-        palette.track.setList(this, R.id.badge, "setBackgroundTintList")
     }
 
     private fun RemoteViews.progress(percent: Double, color: WidgetColor, track: WidgetColor) {

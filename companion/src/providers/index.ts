@@ -12,6 +12,7 @@ import { readDevin } from "./devin.ts"
 import { readGrok } from "./grok.ts"
 import { readMeta } from "./meta.ts"
 import { readOpenCodeGo } from "./opencode-go.ts"
+import { readOpenRouter } from "./openrouter.ts"
 import { readZai } from "./zai.ts"
 
 export interface ApiSettings {
@@ -37,5 +38,6 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
   zai: { name: "Z.ai", command: null, read: readZai },
   devin: { name: "Devin", command: null, read: readDevin },
   capy: { name: "Capy", command: null, read: readCapy },
-  grok: { name: "Cursor / Grok", command: "grok", read: readGrok },
+  grok: { name: "Grok Build", command: "grok", read: readGrok },
+  openrouter: { name: "OpenRouter", command: null, read: readOpenRouter },
 }

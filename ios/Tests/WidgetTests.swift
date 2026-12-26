@@ -231,6 +231,7 @@ struct WidgetPaletteTests {
         for kind in [WidgetKind.square, .bar, .list] {
             var config = WidgetConfig(kind: kind)
             #expect(config.avatarStyle == .logo)
+            #expect(config.logoColorMode == .monochrome)
             #expect(config.borderStyle == .standard)
             #expect(!config.showsGlassRim)
             config.theme = .glass
@@ -248,6 +249,31 @@ struct WidgetPaletteTests {
         #expect(info.avatarLogo(.initials) == nil)
         info.logo = nil
         #expect(info.avatarLogo(.logo) == nil)
+    }
+
+    @Test func logoColorUsesTheWidgetPaletteOrTheProviderColor() {
+        let info = ProviderInfo[.openrouter]
+        let monochrome = WidgetPalette(WidgetConfig(kind: .list), dark: false)
+        let colored = WidgetPalette(WidgetConfig(kind: .list, logoColorMode: .colored), dark: false)
+        #expect(monochrome.logoColors(info).tint == monochrome.onTrack)
+        #expect(monochrome.logoColors(info).background == monochrome.track)
+        #expect(colored.logoColors(info).tint == RGB(info.defaultColor))
+    }
+
+    @Test func coloredLogosContrastWithTheirBadgeAcrossWidgetBackgrounds() {
+        let backgrounds: [Int?] = [nil, 0x101014, 0xFFFFFF]
+        for theme in WidgetTheme.allCases {
+            for background in backgrounds {
+                for dark in [false, true] {
+                    let config = WidgetConfig(kind: .list, theme: theme, background: background, logoColorMode: .colored)
+                    let palette = WidgetPalette(config, dark: dark)
+                    for info in ProviderInfo.all {
+                        let colors = palette.logoColors(info)
+                        #expect(colors.tint.contrast(on: colors.background.over(palette.fill)) >= 3)
+                    }
+                }
+            }
+        }
     }
 
     /// 4.5:1 is the accessibility minimum for normal text, 3:1 for large text and shapes.

@@ -29,6 +29,11 @@ export const readDemo: Read = async (id) => {
       used("weekly", 57, 101),
       limit("monthly", { usedPercent: 24, amount: { value: 12, unit: "USD", kind: "used" }, scope: "Pay as you go" }),
     ],
+    openrouter: () => [
+      limit("daily", { usedPercent: 40, amount: { value: 2, unit: "USD", kind: "used" }, resetsAt: inHours(14) }),
+      limit("weekly", { usedPercent: 54, amount: { value: 13.5, unit: "USD", kind: "used" }, resetsAt: inHours(82) }),
+      limit("monthly", { usedPercent: 63, amount: { value: 63, unit: "USD", kind: "used" }, resetsAt: inHours(260) }),
+    ],
     zai: () => { throw new UsageError("sign_in", "The key was rejected. Set a new one on the server.") },
   }
   const sample = samples[id]

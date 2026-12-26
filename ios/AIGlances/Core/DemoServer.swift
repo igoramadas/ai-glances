@@ -49,6 +49,11 @@ enum DemoServer {
         .grok: [
             Limit(.weekly, 57, 101), Limit(.monthly, 24, 290, "Pay as you go", allowance: Amount(value: 50, currency: "USD", isUsed: true)),
         ],
+        .openrouter: [
+            Limit(.daily, 40, 14, allowance: Amount(value: 5, currency: "USD", isUsed: true)),
+            Limit(.weekly, 54, 82, allowance: Amount(value: 25, currency: "USD", isUsed: true)),
+            Limit(.monthly, 63, 260, allowance: Amount(value: 100, currency: "USD", isUsed: true)),
+        ],
     ]
 
     private static let balances: [ProviderId: Double] = [.deepSeek: 12.4, .devin: 18.5]

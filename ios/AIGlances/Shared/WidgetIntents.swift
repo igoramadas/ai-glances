@@ -110,6 +110,11 @@ extension AvatarStyle: AppEnum {
     static let caseDisplayRepresentations: [AvatarStyle: DisplayRepresentation] = [.logo: "Logo", .initials: "Initials"]
 }
 
+extension LogoColorMode: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Logo Color"
+    static let caseDisplayRepresentations: [LogoColorMode: DisplayRepresentation] = [.monochrome: "Monochrome", .colored: "Colored"]
+}
+
 extension WidgetTheme: AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Theme"
     static let caseDisplayRepresentations: [WidgetTheme: DisplayRepresentation] = [.material: "Material", .glass: "Glass"]
@@ -148,6 +153,8 @@ struct SquareIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var borderStyle: BorderStyle
     @Parameter(title: "Provider Icon", default: .logo)
     var avatarStyle: AvatarStyle
+    @Parameter(title: "Logo Color", default: .monochrome)
+    var logoColorMode: LogoColorMode
     @Parameter(title: "Background", default: .automatic)
     var background: WidgetBackground
     @Parameter(title: "Transparency", default: .automatic)
@@ -161,7 +168,7 @@ struct SquareIntent: WidgetConfigurationIntent, HasWidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, style: style, theme: theme,
             background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
-            barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle
+            barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle, logoColorMode: logoColorMode
         )
     }
 }
@@ -183,6 +190,8 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var borderStyle: BorderStyle
     @Parameter(title: "Provider Icon", default: .logo)
     var avatarStyle: AvatarStyle
+    @Parameter(title: "Logo Color", default: .monochrome)
+    var logoColorMode: LogoColorMode
     @Parameter(title: "Background", default: .automatic)
     var background: WidgetBackground
     @Parameter(title: "Transparency", default: .automatic)
@@ -196,7 +205,7 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, allLimits: limit == .all,
             theme: theme, background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes,
-            showReset: showReset, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle
+            showReset: showReset, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle, logoColorMode: logoColorMode
         )
     }
 }
@@ -220,6 +229,8 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var borderStyle: BorderStyle
     @Parameter(title: "Provider Icon", default: .logo)
     var avatarStyle: AvatarStyle
+    @Parameter(title: "Logo Color", default: .monochrome)
+    var logoColorMode: LogoColorMode
     @Parameter(title: "Background", default: .automatic)
     var background: WidgetBackground
     @Parameter(title: "Transparency", default: .automatic)
@@ -233,7 +244,7 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: (providers ?? []).compactMap(\.provider), window: limit.window, theme: theme,
             background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
-            listStyle: listStyle, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle
+            listStyle: listStyle, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle, logoColorMode: logoColorMode
         )
     }
 }

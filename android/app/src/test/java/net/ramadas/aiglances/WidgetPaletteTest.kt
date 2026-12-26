@@ -7,6 +7,7 @@ import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BarColorMode
 import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
+import net.ramadas.aiglances.data.LogoColorMode
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
@@ -30,9 +31,35 @@ class WidgetPaletteTest {
         val saved = Json.decodeFromString<WidgetConfig>("""{"kind":"LIST"}""")
         assertEquals(BorderStyle.DEFAULT, saved.borderStyle)
         assertEquals(AvatarStyle.LOGO, saved.avatarStyle)
+        assertEquals(LogoColorMode.MONOCHROME, saved.logoColorMode)
         for (border in listOf(BorderStyle.BLACK, BorderStyle.NONE)) {
             val edited = saved.copy(borderStyle = border, avatarStyle = AvatarStyle.INITIALS)
             assertEquals(edited, Json.decodeFromString<WidgetConfig>(Json.encodeToString(edited)))
+        }
+    }
+
+    @Test
+    fun `colored logos use the provider tint and preserve the setting when saved`() {
+        val colored = config.copy(logoColorMode = LogoColorMode.COLORED)
+        val custom = colored.copy(providerColors = mapOf(provider to 0x123456))
+        assertEquals(colored, Json.decodeFromString<WidgetConfig>(Json.encodeToString(colored)))
+        assertEquals(WidgetPalette.LogoColors(palette.onTrack, palette.track), palette.logoColors(provider, config))
+        assertEquals(WidgetColor.Fixed(Providers[provider].defaultColor or 0xFF000000.toInt()), palette.logoColors(provider, colored).tint)
+        assertEquals(WidgetColor.Fixed(0xFF123456.toInt()), palette.logoColors(provider, custom).tint)
+    }
+
+    @Test
+    fun `colored logos contrast with their badge across widget backgrounds`() {
+        for (theme in WidgetTheme.entries) for (background in listOf(null, 0x101014, 0xFFFFFF)) {
+            val colored = config.copy(theme = theme, background = background, logoColorMode = LogoColorMode.COLORED)
+            val colors = WidgetPalette.of(colored)
+            for (id in ProviderId.entries) for (custom in listOf(null, 0x000000, 0xFFFFFF, 0xF2C14E)) {
+                val settings = if (custom == null) colored else colored.copy(providerColors = mapOf(id to custom))
+                val badge = colors.logoColors(id, settings)
+                val tint = (badge.tint as WidgetColor.Fixed).value
+                val behind = (badge.background as WidgetColor.Fixed).value
+                assertTrue("$theme $background $id $custom", contrast(tint, Color(behind).luminance().toDouble()) >= 3.0)
+            }
         }
     }
 

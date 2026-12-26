@@ -16,7 +16,7 @@ enum CompanionServer {
     private static let ids: [String: ProviderId] = [
         "claude": .claude, "chatgpt": .chatgpt, "antigravity": .antigravity, "meta": .meta, "copilot": .copilot,
         "opencode-go": .openCodeGo, "command-code": .commandCode, "deepseek": .deepSeek, "zai": .zai, "devin": .devin, "capy": .capy,
-        "grok": .grok,
+        "grok": .grok, "openrouter": .openrouter,
     ]
     private static let windows: [String: UsageWindow] = [
         "5h": .fiveHour, "daily": .daily, "weekly": .weekly, "monthly": .monthly, "balance": .balance,

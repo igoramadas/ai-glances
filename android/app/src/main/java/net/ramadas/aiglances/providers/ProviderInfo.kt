@@ -95,9 +95,15 @@ object Providers {
             host = "api.capy.ai",
         ),
         ProviderInfo(
-            ProviderId.GROK, "Cursor / Grok", "CG", R.drawable.ic_provider_grok, 0x475065,
+            ProviderId.GROK, "Grok Build", "GB", R.drawable.ic_provider_grok, 0x475065,
             Route.SERVER_ONLY, null,
             "https://grok.com/dashboard", R.string.notes_grok,
+        ),
+        ProviderInfo(
+            ProviderId.OPENROUTER, "OpenRouter", "OR", R.drawable.ic_provider_openrouter, 0x6467F2,
+            Route.OFFICIAL, OpenRouter,
+            "https://openrouter.ai/settings/keys", R.string.notes_openrouter, R.string.steps_openrouter,
+            host = "openrouter.ai",
         ),
     )
 

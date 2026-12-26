@@ -73,6 +73,7 @@ import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BarColorMode
 import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
+import net.ramadas.aiglances.data.LogoColorMode
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.UsageWindow
@@ -204,6 +205,14 @@ private fun Settings(
                 listOf(AvatarStyle.LOGO to R.string.avatar_logo, AvatarStyle.INITIALS to R.string.avatar_initials),
                 config.avatarStyle,
             ) { onChange(config.copy(avatarStyle = it)) }
+        }
+        if (config.avatarStyle == AvatarStyle.LOGO) {
+            Setting(R.string.setting_logo_color) {
+                Segments(
+                    listOf(LogoColorMode.MONOCHROME to R.string.logo_monochrome, LogoColorMode.COLORED to R.string.logo_colored),
+                    config.logoColorMode,
+                ) { onChange(config.copy(logoColorMode = it)) }
+            }
         }
         LimitSetting(state, config, onChange)
         if (config.kind == WidgetKind.SQUARE) {
