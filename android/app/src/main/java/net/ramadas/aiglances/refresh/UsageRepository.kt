@@ -164,14 +164,14 @@ class UsageRepository(
             val outcome = runCatching {
                 if (!isOnline()) throw UsageException(UsageError.OFFLINE)
                 val token = credentials.get(server.keyName) ?: throw UsageException(UsageError.SIGN_IN)
-                CompanionServer.fetch(server.url, token, time, http, force = force)
+                token to CompanionServer.fetch(server.url, token, time, http, force = force)
             }
             val failure = outcome.exceptionOrNull()
             if (failure != null && failure !is UsageException) throw failure
             store.updateData {
                 // The server was disconnected or replaced while this ran.
                 if (it.server?.connectedAt != server.connectedAt) return@updateData it
-                outcome.getOrNull()?.let { readings -> it.withServerReadings(readings, time) }
+                outcome.getOrNull()?.let { (token, readings) -> it.withServerReadings(readings, time, fetchedAt(token, readings, time)) }
                     ?: it.withServerFailure((failure as UsageException).error, time)
             }
         } finally {
