@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import net.ramadas.aiglances.BuildConfig
 import net.ramadas.aiglances.R
 
-const val PRIVACY_POLICY_URL = "https://github.com/igoramadas/ai-glances/blob/master/PRIVACY.md"
-const val SOURCE_CODE_URL = "https://github.com/igoramadas/ai-glances"
+const val PRIVACY_POLICY_URL = "https://github.com/ramadasnet/aiglances/blob/master/PRIVACY.md"
+const val SOURCE_CODE_URL = "https://github.com/ramadasnet/aiglances"
 
 /** Unobtrusive links and version at the bottom of the settings list. */
 @Composable

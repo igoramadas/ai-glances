@@ -83,7 +83,7 @@ cd android
 
 Every push to master that changes `android/` goes to open testing on Google Play, and gets a tag like `android-v1.26.525-12` (version name and code). To publish to another track, start the "Publish to Google Play" workflow by hand.
 
-Each published version also gets a [GitHub Release](https://github.com/igoramadas/ai-glances/releases) with an APK. It is signed with our upload key, and Google Play signs its version with another key, so uninstall the app before you switch from one to the other.
+Each published version also gets a [GitHub Release](https://github.com/ramadasnet/aiglances/releases) with an APK. It is signed with our upload key, and Google Play signs its version with another key, so uninstall the app before you switch from one to the other.
 
 ### Demo mode
 

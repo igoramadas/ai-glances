@@ -183,8 +183,8 @@ struct SettingsView: View {
         }
     }
 
-    private static let privacy = URL(string: "https://github.com/igoramadas/ai-glances/blob/master/PRIVACY.md")!
-    private static let source = URL(string: "https://github.com/igoramadas/ai-glances")!
+    private static let privacy = URL(string: "https://github.com/ramadasnet/aiglances/blob/master/PRIVACY.md")!
+    private static let source = URL(string: "https://github.com/ramadasnet/aiglances")!
 
     private var about: some View {
         Section {
