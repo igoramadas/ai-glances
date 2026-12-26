@@ -34,7 +34,7 @@ We don't sell your data. Without the relay, we don't receive any of it.
 
 The landing page at `aiglances.ramadas.net` is a static site hosted on Cloudflare Workers by Cloudflare, Inc. When you visit it, Cloudflare processes your IP address, the requested page, the time and browser information to deliver the website and protect it against attacks. We don't keep our own access logs.
 
-To understand basic website traffic, the landing page uses a self-hosted instance of Umami at `todeolho.ramadas.net`. It sets no cookies, doesn't track you across websites and collects only aggregated visit statistics, such as pages viewed, referrer, browser, device type and country. Our legitimate interest is measuring this basic aggregated traffic without cookies (Art. 6(1)(f) GDPR).
+To understand basic website traffic, the landing page uses a self-hosted instance of Umami at `todeolho.ramadas.net`. It sets no cookies and doesn't track you across websites, but it stores individual event and session records, such as pages viewed, referrer, browser, device type and country, to produce aggregated visit statistics. Umami also processes your IP address and browser information to derive a cookieless visitor identifier. Our legitimate interest is measuring this basic traffic without cookies (Art. 6(1)(f) GDPR).
 
 ## The relay (optional)
 
