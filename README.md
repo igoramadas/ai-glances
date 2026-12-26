@@ -13,7 +13,7 @@ Each widget has its own theme (Material or Glass), background color, transparenc
 Widget bars can change from green to yellow, orange and red as usage rises, or use one fixed color per provider. On Android, pick provider colors when editing the widget.
 Provider logos are monochrome by default, with a colored option for each widget.
 
-The landing page at `aiglances.ramadas.net` is the static folder [`web/`](web), with no build step. Every push to master that changes `web/` deploys it to Cloudflare Workers.
+The landing page at `aiglances.ramadas.net` is centralised with the other landing pages in [`ramadasnet/www`](https://github.com/ramadasnet/www), which deploys it to Cloudflare Workers.
 
 ## Connect your providers
 
