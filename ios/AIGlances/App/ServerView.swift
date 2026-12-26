@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Connects the companion server, or shows the one that is connected.
 struct ServerView: View {
-    private static let guide = URL(string: "https://github.com/igoramadas/ai-glances/tree/master/companion#readme")!
+    private static let guide = URL(string: "https://github.com/ramadasnet/aiglances/tree/master/companion#readme")!
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
