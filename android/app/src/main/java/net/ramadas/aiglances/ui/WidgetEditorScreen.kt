@@ -67,7 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.AppState
+import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BarColorMode
+import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.UsageWindow
@@ -193,6 +195,12 @@ private fun Settings(
             return@Column
         }
         ProviderSetting(state, config, onChange)
+        Setting(R.string.setting_avatar) {
+            Segments(
+                listOf(AvatarStyle.LOGO to R.string.avatar_logo, AvatarStyle.INITIALS to R.string.avatar_initials),
+                config.avatarStyle,
+            ) { onChange(config.copy(avatarStyle = it)) }
+        }
         LimitSetting(state, config, onChange)
         if (config.kind == WidgetKind.SQUARE) {
             Setting(R.string.setting_style) {
@@ -216,6 +224,16 @@ private fun Settings(
                 config.theme,
                 // The right transparency depends on the theme, so a change starts from its default.
             ) { onChange(config.copy(theme = it, transparency = null)) }
+        }
+        Setting(R.string.setting_border) {
+            Segments(
+                listOf(
+                    BorderStyle.DEFAULT to R.string.style_default,
+                    BorderStyle.BLACK to R.string.color_black,
+                    BorderStyle.NONE to R.string.border_none,
+                ),
+                config.borderStyle,
+            ) { onChange(config.copy(borderStyle = it)) }
         }
         BackgroundSetting(config, onChange)
         TransparencySetting(config, onChange)

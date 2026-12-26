@@ -10,6 +10,8 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import net.ramadas.aiglances.R
+import net.ramadas.aiglances.data.AvatarStyle
+import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.Meter
 import net.ramadas.aiglances.data.SquareStyle
@@ -67,14 +69,16 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         palette.fill.set(this, R.id.fill, "setColorFilter")
         setInt(R.id.fill, "setImageAlpha", 255 * (100 - config.effectiveTransparency) / 100)
         if (config.theme == WidgetTheme.GLASS) {
+            val rim = config.borderStyle == BorderStyle.DEFAULT
             if (exactSize) {
-                setImageViewBitmap(R.id.glass, glassOverlay(context.resources, size))
+                setImageViewBitmap(R.id.glass, glassOverlay(context.resources, size, rim))
                 setInt(R.id.glass, "setColorFilter", Color.WHITE)
             } else {
-                setImageViewResource(R.id.glass, R.drawable.widget_glass)
+                setImageViewResource(R.id.glass, if (rim) R.drawable.widget_glass else R.drawable.widget_glass_sheen)
             }
             setViewVisibility(R.id.glass, View.VISIBLE)
         }
+        show(R.id.border, config.borderStyle == BorderStyle.BLACK)
     }
 
     private fun RemoteViews.refreshButton(palette: WidgetPalette, refreshing: Boolean, visible: Boolean) {
@@ -92,7 +96,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.header, item != null && !small)
         if (small) show(R.id.refresh, false)
         if (item != null) {
-            badge(item, palette)
+            badge(item, palette, config.avatarStyle)
             text(R.id.name, Providers[item.provider].name, palette.text)
             // Give the full name priority on narrow widgets.
             val room = size.width - 2 * PADDING - 19
@@ -150,7 +154,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         val expanded = fits >= 2 && item.meters.size >= 2
         show(R.id.header, expanded)
         if (expanded) {
-            badge(item, palette)
+            badge(item, palette, config.avatarStyle)
             text(R.id.name, Providers[item.provider].name, palette.text)
             item.meters.take(fits).sortedBy { it.window }.forEach { meter ->
                 addView(R.id.rows, meterRow(config, item, meter, palette, width, Row.LIMIT))
@@ -226,7 +230,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
                 TypedValue.COMPLEX_UNIT_DIP,
             )
         }
-        if (showBadge) badge(item, palette)
+        if (showBadge) badge(item, palette, config.avatarStyle)
         text(R.id.row_name, title, palette.text)
 
         val prefix = label.takeIf { named }
@@ -248,7 +252,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
 
     private fun compactRow(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, width: Float) =
         RemoteViews(context.packageName, R.layout.widget_row_compact).apply {
-            badge(item, palette)
+            badge(item, palette, config.avatarStyle)
             val meter = item.main
             val percent = meter?.percent
             val status = formats.status(item)
@@ -291,12 +295,13 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             text(R.id.row_value, "", palette.text)
         }
 
-    private fun RemoteViews.badge(item: ProviderContent, palette: WidgetPalette) {
+    private fun RemoteViews.badge(item: ProviderContent, palette: WidgetPalette, style: AvatarStyle) {
         val info = Providers[item.provider]
-        show(R.id.badge_logo, info.logo != null)
-        show(R.id.badge_monogram, info.logo == null)
-        if (info.logo != null) {
-            setImageViewResource(R.id.badge_logo, info.logo)
+        val logo = info.logo.takeIf { style == AvatarStyle.LOGO }
+        show(R.id.badge_logo, logo != null)
+        show(R.id.badge_monogram, logo == null)
+        if (logo != null) {
+            setImageViewResource(R.id.badge_logo, logo)
             palette.onTrack.set(this, R.id.badge_logo, "setColorFilter")
         } else {
             text(R.id.badge_monogram, info.monogram, palette.onTrack)

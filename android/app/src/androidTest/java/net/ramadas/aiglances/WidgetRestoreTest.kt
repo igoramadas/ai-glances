@@ -2,6 +2,7 @@ package net.ramadas.aiglances
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.os.Parcelable
 import android.util.SizeF
 import android.util.SparseArray
@@ -15,12 +16,16 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import net.ramadas.aiglances.data.Amount
+import net.ramadas.aiglances.data.AvatarStyle
+import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.Meter
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.UsageWindow
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
+import net.ramadas.aiglances.data.WidgetTheme
+import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.ui.Formats
 import net.ramadas.aiglances.widget.ProviderContent
 import net.ramadas.aiglances.widget.Status
@@ -96,6 +101,83 @@ class WidgetRestoreTest {
             )
             val empty = render(emptyList())
             assertEquals(app.getString(R.string.choose_providers), empty.findViewById<TextView>(R.id.row_name).text.toString())
+        }
+    }
+
+    @Test
+    fun widgetBadgesUseTheSelectedAvatarStyleInEveryLayout() {
+        val provider = ProviderId.OPENCODE_GO
+        val meters = listOf(Meter(UsageWindow.WEEKLY, 20.0), Meter(UsageWindow.FIVE_HOUR, 40.0))
+        val content = listOf(ProviderContent(provider, Status.OK, meters, 0L))
+        val configs = WidgetKind.entries.map { WidgetConfig(it, listOf(provider)) } +
+            WidgetConfig(WidgetKind.LIST, listOf(provider), listStyle = ListStyle.COMPACT)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val parent = FrameLayout(app)
+            val renderer = WidgetRenderer(app)
+            for (config in configs) {
+                fun render(style: AvatarStyle, height: Float): View {
+                    val widget = renderer.render(config.copy(avatarStyle = style), content, SizeF(330f, height)).apply(app, parent)
+                    return if (config.kind == WidgetKind.BAR && height < 180f) widget.findViewById(R.id.rows) else widget
+                }
+                val logos = render(AvatarStyle.LOGO, 180f)
+                assertEquals(View.VISIBLE, logos.findViewById<View>(R.id.badge_logo).visibility)
+                assertEquals(View.GONE, logos.findViewById<View>(R.id.badge_monogram).visibility)
+                val initials = render(AvatarStyle.INITIALS, 180f)
+                assertEquals(View.GONE, initials.findViewById<View>(R.id.badge_logo).visibility)
+                val monogram = initials.findViewById<TextView>(R.id.badge_monogram)
+                assertEquals(View.VISIBLE, monogram.visibility)
+                assertEquals(Providers[provider].monogram, monogram.text.toString())
+                if (config.kind == WidgetKind.BAR) {
+                    val shortBar = render(AvatarStyle.INITIALS, 64f)
+                    assertEquals(View.VISIBLE, shortBar.findViewById<View>(R.id.badge_monogram).visibility)
+                    assertEquals(View.GONE, shortBar.findViewById<View>(R.id.badge_logo).visibility)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun widgetBordersReplaceOrRemoveOnlyTheRim() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val parent = FrameLayout(app)
+            val renderer = WidgetRenderer(app)
+            val size = SizeF(160f, 160f)
+            val side = px(size.width)
+            fun draw(view: View): Bitmap {
+                val exact = View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY)
+                view.measure(exact, exact)
+                view.layout(0, 0, side, side)
+                return Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+            }
+            for (theme in WidgetTheme.entries) {
+                for (exactSize in listOf(true, false)) {
+                    fun render(style: BorderStyle): View {
+                        val config = WidgetConfig(WidgetKind.SQUARE, theme = theme, borderStyle = style)
+                        return renderer.render(config, emptyList(), size, exactSize = exactSize).apply(app, parent)
+                    }
+                    val standard = render(BorderStyle.DEFAULT)
+                    val none = render(BorderStyle.NONE)
+                    val black = render(BorderStyle.BLACK)
+                    assertEquals(View.GONE, standard.findViewById<View>(R.id.border).visibility)
+                    assertEquals(View.GONE, none.findViewById<View>(R.id.border).visibility)
+                    val border = black.findViewById<View>(R.id.border)
+                    assertEquals(View.VISIBLE, border.visibility)
+                    val pixels = draw(border)
+                    assertEquals(Color.BLACK, pixels.getPixel(side / 2, 0))
+                    assertEquals(Color.TRANSPARENT, pixels.getPixel(0, 0))
+                    assertEquals(Color.TRANSPARENT, pixels.getPixel(side / 2, side / 2))
+                    val sheenView = none.findViewById<View>(R.id.glass)
+                    if (theme == WidgetTheme.GLASS) {
+                        val rim = draw(standard.findViewById(R.id.glass))
+                        val sheen = draw(sheenView)
+                        assertTrue(Color.alpha(rim.getPixel(side / 2, 0)) > Color.alpha(sheen.getPixel(side / 2, 0)))
+                        assertTrue(Color.alpha(sheen.getPixel(side / 2, side / 4)) > 0)
+                        assertTrue(sheen.sameAs(draw(black.findViewById(R.id.glass))))
+                    } else {
+                        assertEquals(View.GONE, sheenView.visibility)
+                    }
+                }
+            }
         }
     }
 
