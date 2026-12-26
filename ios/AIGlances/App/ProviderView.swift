@@ -124,6 +124,8 @@ struct ProviderView: View {
                     }
                 }
             }
+            // A menu would leave out the swatches: it only shows text and images.
+            .pickerStyle(.navigationLink)
             .disabled(isSavingColor)
             if let colorProblem { ProblemText(colorProblem) }
         } footer: {

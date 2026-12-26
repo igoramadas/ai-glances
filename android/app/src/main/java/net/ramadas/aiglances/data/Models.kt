@@ -115,6 +115,12 @@ enum class ListStyle { DEFAULT, COMPACT }
 enum class BarColorMode { USAGE, PROVIDER }
 
 @Serializable
+enum class BorderStyle { DEFAULT, BLACK, NONE }
+
+@Serializable
+enum class AvatarStyle { LOGO, INITIALS }
+
+@Serializable
 data class WidgetConfig(
     val kind: WidgetKind,
     val providers: List<ProviderId> = emptyList(),
@@ -131,6 +137,8 @@ data class WidgetConfig(
     val listStyle: ListStyle = ListStyle.DEFAULT,
     val barColorMode: BarColorMode = BarColorMode.USAGE,
     val providerColors: Map<ProviderId, Int> = emptyMap(),
+    val borderStyle: BorderStyle = BorderStyle.DEFAULT,
+    val avatarStyle: AvatarStyle = AvatarStyle.LOGO,
 ) {
     val effectiveTransparency: Int get() = transparency ?: theme.defaultTransparency
 

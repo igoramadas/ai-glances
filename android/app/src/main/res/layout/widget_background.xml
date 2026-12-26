@@ -16,4 +16,12 @@
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
         android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/border"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_border_black"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
 </merge>

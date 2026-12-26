@@ -182,6 +182,11 @@
     <string name="bar_color_provider">Provider</string>
     <string name="color_provider_default">Default</string>
     <string name="setting_theme">Theme</string>
+    <string name="setting_border">Border</string>
+    <string name="border_none">None</string>
+    <string name="setting_avatar">Provider icon</string>
+    <string name="avatar_logo">Logo</string>
+    <string name="avatar_initials">Initials</string>
     <string name="theme_material">Material</string>
     <string name="theme_glass">Glass</string>
     <string name="setting_background">Background</string>
@@ -202,4 +207,11 @@
     <string name="color_green">Green</string>
     <string name="color_amber">Amber</string>
     <string name="color_rose">Rose</string>
+
+    <!-- About -->
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_desc">Privacy policy, opens in browser</string>
+    <string name="source_code">Source code</string>
+    <string name="source_code_desc">Source code, opens in browser</string>
+    <string name="app_version">Version %1$s</string>
 </resources>

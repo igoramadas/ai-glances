@@ -157,6 +157,10 @@ enum ListStyle: String, CaseIterable, Sendable { case standard, compact }
 
 enum BarColorMode: String, CaseIterable, Sendable { case usage, provider }
 
+enum BorderStyle: String, CaseIterable, Sendable { case standard, black, none }
+
+enum AvatarStyle: String, CaseIterable, Sendable { case logo, initials }
+
 /// The background colors to choose from. `automatic` is the theme's own, which follows dark mode.
 enum WidgetBackground: String, CaseIterable, Sendable {
     case automatic, white, black, slate, blue, teal, green, amber, rose
@@ -197,6 +201,10 @@ struct WidgetConfig: Equatable, Sendable {
     var showReset = true
     var listStyle = ListStyle.standard
     var barColorMode = BarColorMode.usage
+    var borderStyle = BorderStyle.standard
+    var avatarStyle = AvatarStyle.logo
+
+    var showsGlassRim: Bool { theme == .glass && borderStyle == .standard }
 
     var effectiveTransparency: Int { transparency ?? theme.defaultTransparency }
 
