@@ -1,5 +1,6 @@
 import { createCipheriv, createHash, hkdfSync, randomBytes } from "node:crypto"
 import type { Fetch } from "./http.ts"
+import { isLoopback } from "./network.ts"
 import type { Usage } from "./usage.ts"
 
 export const RELAY_URL = "https://relay.aiglances.ramadas.net"
@@ -26,6 +27,9 @@ export function seal(key: Buffer, text: string): string {
   const cipher = createCipheriv("aes-256-gcm", key, nonce).setAAD(Buffer.from("ai-glances-relay-v1"))
   return Buffer.concat([nonce, cipher.update(text, "utf8"), cipher.final(), cipher.getAuthTag()]).toString("base64url")
 }
+
+/** The demo's figures must not replace the real ones on a phone, so they only go to a relay on this computer. */
+export const canUpload = ({ url }: RelaySettings, demo: boolean) => !demo || isLoopback(new URL(url).hostname)
 
 const MINUTE = 60_000
 /** How often the figures are looked at. Looking costs nothing; only an upload does. */

@@ -36,4 +36,4 @@ npm run typecheck
 npm run dev          # http://localhost:8787
 ```
 
-To try it with made-up figures, set `relay.url` to `http://localhost:8787` in the companion's config, after `npm run relay`, then `npm start -- --demo`.
+To try it with made-up figures, set `relay.url` to `http://localhost:8787` in the companion's config, after `npm run relay`, then `npm start -- --demo`. The demo uploads only to a relay on the same computer (`localhost`, `127.0.0.1` or `[::1]`).

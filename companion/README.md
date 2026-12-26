@@ -251,4 +251,6 @@ npm run typecheck
 npm start -- --demo     # made-up figures, for trying the app
 ```
 
+The demo uploads its figures only to a relay on this computer, so they never replace your real ones on a phone.
+
 Node.js runs the TypeScript files directly, so there is no build step. To add a provider, write a reader in `src/providers/`, add it to `src/providers/index.ts` and `PROVIDER_IDS`, and to `CompanionServer.kt` and `CompanionServer.swift` in the apps.

@@ -2,7 +2,7 @@ import { createRun } from "./command.ts"
 import { configFolder, ConfigError, loadConfig, readRelay, saveRelay, type Config } from "./config.ts"
 import { readDemo } from "./demo.ts"
 import { httpUrl, isLoopback, isPrivate, localAddresses } from "./network.ts"
-import { forget, newRelayCode, RelayPusher } from "./relay.ts"
+import { canUpload, forget, newRelayCode, RelayPusher } from "./relay.ts"
 import { createUsageServer } from "./server.ts"
 import type { Limit } from "./types.ts"
 import { createRead, Usage } from "./usage.ts"
@@ -24,7 +24,8 @@ const createUsage = (config: Config) => new Usage(createRead(config, createRun(f
 function serve(config: Config, demo: boolean): void {
   const usage = demo ? new Usage(readDemo, config.cacheMinutes) : createUsage(config)
   const server = createUsageServer(config, usage)
-  const pusher = config.relay && new RelayPusher(config.relay, () => readRelay(folder), usage, fetch)
+  const relay = config.relay && canUpload(config.relay, demo) ? config.relay : null
+  const pusher = relay && new RelayPusher(relay, () => readRelay(folder), usage, fetch)
   server.on("error", (error: NodeJS.ErrnoException) => {
     console.error(`Can't listen on ${httpUrl(config.host, config.port)}: ${error.code}`)
     process.exit(1)
@@ -33,7 +34,8 @@ function serve(config: Config, demo: boolean): void {
     usage.start()
     pusher?.start()
     console.log(`Listening on ${httpUrl(config.host, config.port)}${demo ? " with made-up figures" : ""}. "npm run link" connects the app.`)
-    if (config.relay) console.log(`Uploading encrypted figures to ${config.relay.url}. "npm run relay" shows the code.`)
+    if (relay) console.log(`Uploading encrypted figures to ${relay.url}. "npm run relay" shows the code.`)
+    else if (config.relay) console.log("The demo's figures aren't uploaded: the relay isn't on this computer.")
     if (config.password) console.log('The homepage is there too. "npm run password" shows its password.')
     else console.warn(`The homepage is off: a password can't be saved in ${folder}. Set AIGLANCES_PASSWORD instead.`)
     if (!isLoopback(config.host) && !isPrivate(config.host)) {

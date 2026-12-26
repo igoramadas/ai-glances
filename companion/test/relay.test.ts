@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { ConfigError, loadConfig, newToken, parseConfig, readRelay, saveRelay } from "../src/config.ts"
 import type { Fetch } from "../src/http.ts"
-import { HEARTBEAT, newRelayCode, RELAY_URL, relayKeys, RelayPusher, seal, type RelaySettings } from "../src/relay.ts"
+import { canUpload, HEARTBEAT, newRelayCode, RELAY_URL, relayKeys, RelayPusher, seal, type RelaySettings } from "../src/relay.ts"
 import { Usage } from "../src/usage.ts"
 import { used } from "./helpers.ts"
 
@@ -146,6 +146,15 @@ test("reading the saved relay setting never writes the file", async (t) => {
   assert.deepEqual(await readRelay(folder), { code: CODE, url: RELAY_URL })
   await writeFile(file, "{}")
   assert.equal(await readRelay(folder), null)
+})
+
+test("the demo uploads only to a relay on this computer", () => {
+  const upload = (url: string, demo: boolean) => canUpload(parseConfig({ token: newToken(), relay: { code: CODE, url } }).relay!, demo)
+  for (const url of [RELAY_URL, "http://192.168.1.20:8787", "https://localhost.example.com"]) {
+    assert.equal(upload(url, true), false, url)
+    assert.equal(upload(url, false), true, url)
+  }
+  for (const url of ["http://localhost:8787", "http://127.0.0.1:8787", "http://[::1]:8787"]) assert.equal(upload(url, true), true, url)
 })
 
 test("the relay is off unless set, and needs HTTPS outside private networks", async (t) => {
