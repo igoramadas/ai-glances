@@ -143,7 +143,10 @@ class WidgetRestoreTest {
             assertEquals(listOf(View.VISIBLE, View.INVISIBLE, View.INVISIBLE), rows.bars().map { it.visibility })
             assertEquals(680, rows.bars().first().progress)
             val details = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(R.id.row_detail).text.toString() }
-            assertEquals(listOf(formats.reset(meter), formats.value(balance), formats.status(content.last())), details)
+            assertEquals(listOf(formats.resetDuration(meter), formats.value(balance), formats.status(content.last())), details)
+            val windows = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(R.id.row_window) }
+            assertEquals("wk", windows.first().text.toString())
+            assertEquals(listOf(View.VISIBLE, View.GONE, View.GONE), windows.map { it.visibility })
             for (status in listOf(Status.STALE, Status.OFFLINE, Status.FAILED)) {
                 val cached = content[1].copy(status = status)
                 val detail = render(listOf(cached)).findViewById<TextView>(R.id.row_detail)
@@ -269,34 +272,57 @@ class WidgetRestoreTest {
     }
 
     @Test
-    fun compactResetUsesTheFullOrShortLabelWithoutEliding() {
-        val now = System.currentTimeMillis()
-        val meter = Meter(UsageWindow.WEEKLY, 68.0, resetsAt = now + 2 * 24 * 60 * 60_000L)
-        val content = listOf(ProviderContent(ProviderId.OPENCODE_GO, Status.OK, listOf(meter), now))
-        val config = WidgetConfig(WidgetKind.LIST, listOf(ProviderId.OPENCODE_GO), listStyle = ListStyle.COMPACT)
+    fun compactResetFormatsHoursOrRoundedUpMinutes() {
+        val now = 100_000L
         val formats = Formats(app, now)
-        val full = requireNotNull(formats.reset(meter))
-        val short = requireNotNull(formats.resetDay(meter))
+        fun reset(millis: Long) = formats.resetDuration(Meter(UsageWindow.WEEKLY, resetsAt = now + millis))
+
+        assertEquals("144h", reset(144 * 60 * 60_000L))
+        assertEquals("1h", reset(60 * 60_000L))
+        assertEquals("33m", reset(32 * 60_000L + 1))
+        assertEquals("1m", reset(1))
+        assertEquals(null, reset(0))
+        assertEquals(null, reset(-1))
+        assertEquals(null, formats.resetDuration(Meter(UsageWindow.WEEKLY)))
+    }
+
+    @Test
+    fun quotaWindowsHaveShortLabels() {
+        val formats = Formats(app)
+        assertEquals(listOf("5h", "day", "wk", "mo", "bal"), UsageWindow.entries.map(formats::windowShort))
+    }
+
+    @Test
+    fun fourCompactBarsFitAndAlignEvenWhenOneResetIsMissing() {
+        val now = System.currentTimeMillis()
+        val providers = listOf(ProviderId.OPENCODE_GO, ProviderId.CLAUDE, ProviderId.CHATGPT, ProviderId.ZAI)
+        val windows = listOf(UsageWindow.WEEKLY, UsageWindow.FIVE_HOUR, UsageWindow.DAILY, UsageWindow.MONTHLY)
+        val resets = listOf(now + 144 * 60 * 60_000L, now + 60 * 60_000L, now + 33 * 60_000L, null)
+        val content = providers.indices.map { i ->
+            ProviderContent(providers[i], Status.OK, listOf(Meter(windows[i], 68.0, resetsAt = resets[i])), now)
+        }
+        val config = WidgetConfig(WidgetKind.LIST, providers, listStyle = ListStyle.COMPACT)
         val renderer = WidgetRenderer(app, now)
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            fun label(width: Float): TextView {
-                val parent = FrameLayout(app)
-                val widget = renderer.render(config, content, SizeF(width, 160f)).apply(app, parent)
+            for (width in listOf(190f, 330f)) {
+                val widget = renderer.render(config, content, SizeF(width, 148f)).apply(app, FrameLayout(app))
                 val w = px(width)
-                val h = px(160f)
+                val h = px(148f)
                 widget.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
                 widget.layout(0, 0, w, h)
-                return widget.findViewById(R.id.row_detail)
+                val rows = widget.findViewById<ViewGroup>(R.id.rows)
+                assertEquals(4, rows.childCount)
+                val bars = rows.bars()
+                assertTrue(bars.first().width > 0)
+                assertEquals(1, bars.map { it.left to it.right }.distinct().size)
+                val details = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(R.id.row_detail) }
+                assertEquals(listOf("144h", "1h", "33m", ""), details.map { it.text.toString() })
+                assertEquals(View.INVISIBLE, details.last().visibility)
+                for (detail in details.dropLast(1)) {
+                    assertTrue(detail.width in px(38f)..px(38f) + 1)
+                    assertEquals(0, detail.layout.getEllipsisCount(0))
+                }
             }
-            val wide = label(330f)
-            assertEquals(full, wide.text.toString())
-            assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, wide.layoutParams.width)
-            assertEquals(0, wide.layout.getEllipsisCount(0))
-            val textRoom = (wide.paint.measureText(full) + wide.paint.measureText(short)) / 2 / app.resources.displayMetrics.density
-            val narrow = label(116f + textRoom)
-            assertEquals(short, narrow.text.toString())
-            assertEquals(0, narrow.layout.getEllipsisCount(0))
-            assertEquals(View.GONE, label(116f).visibility)
         }
     }
 

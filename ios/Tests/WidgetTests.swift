@@ -171,6 +171,24 @@ struct FormatsTests {
         #expect(formats.label(Meter(window: .monthly, amount: Amount(value: 1, isUsed: true))) == "Used this month")
     }
 
+    @Test func compactResetShowsHoursOrRoundedUpMinutes() {
+        func reset(_ seconds: TimeInterval) -> String? {
+            formats.resetDuration(Meter(window: .weekly, resetsAt: now + seconds))
+        }
+        #expect(reset(144 * 3600) == "144h")
+        #expect(reset(60 * 60) == "1h")
+        #expect(reset(32 * 60 + 1) == "33m")
+        #expect(reset(1) == "1m")
+        #expect(reset(0) == nil)
+        #expect(reset(-1) == nil)
+        #expect(formats.resetDuration(Meter(window: .weekly)) == nil)
+    }
+
+    @Test func quotaWindowsHaveShortLabels() {
+        let windows: [UsageWindow] = [.fiveHour, .daily, .weekly, .monthly, .balance]
+        #expect(windows.map(formats.windowShort) == ["5h", "day", "wk", "mo", "bal"])
+    }
+
     @Test func aStatusSaysHowOldTheFiguresAre() {
         var content = ProviderContent(provider: .zai, status: .offline, meters: [weekly], fetchedAt: now - 3600)
         #expect(formats.status(content) == "Offline, from 11:00")

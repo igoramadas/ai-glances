@@ -179,7 +179,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         val width = size.width - 2 * PADDING
         var height = PADDING + FOOTER_HEIGHT
         val fits = content.takeWhile {
-            height += if (compact) maxOf(BADGE_SIZE, 19f * context.resources.configuration.fontScale) + 6
+            height += if (compact) maxOf(COMPACT_BADGE_SIZE, 18f * context.resources.configuration.fontScale) + 4
                 else rowHeight(hasBar = it.main?.percent != null)
             height <= size.height
         }.size.coerceAtLeast(1)
@@ -265,22 +265,31 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             val meter = item.main
             val percent = meter?.percent
             val status = formats.status(item)
-            val room = (width - BADGE - 8f - if (percent != null) 44f else 0f).coerceAtLeast(0f)
             val value = meter?.takeIf { percent == null }?.let(formats::value)
             val statusOrValue = listOfNotNull(value, status).takeIf { it.isNotEmpty() }?.joinToString(" · ")
-            val detail = statusOrValue ?: meter?.takeIf { config.showReset }?.let {
-                fitting(listOfNotNull(formats.reset(it), formats.resetDay(it)), room - 4f, fallback = null)
-            }
-            show(R.id.row_detail, !detail.isNullOrEmpty())
-            if (!detail.isNullOrEmpty()) {
-                if (statusOrValue != null && textWidth(detail, 12f) > room) {
+            val resetSlot = percent != null && statusOrValue == null && config.showReset
+            val detail = if (resetSlot) meter?.let(formats::resetDuration) else statusOrValue
+            if (resetSlot) {
+                setViewLayoutWidth(R.id.row_detail, COMPACT_RESET_WIDTH, TypedValue.COMPLEX_UNIT_DIP)
+                setViewVisibility(R.id.row_detail, if (detail == null) View.INVISIBLE else View.VISIBLE)
+            } else {
+                show(R.id.row_detail, detail != null)
+                val barSpace = if (percent != null) COMPACT_WINDOW_WIDTH + 8f + 44f else 0f
+                val room = (width - COMPACT_BADGE_SIZE - 16f - barSpace).coerceAtLeast(0f)
+                if (detail != null && textWidth(detail, 12f) > room) {
                     setViewLayoutWidth(R.id.row_detail, room, TypedValue.COMPLEX_UNIT_DIP)
                 }
+            }
+            if (detail != null) {
                 text(R.id.row_detail, detail, if (item.needsAttention) palette.high else palette.textSecondary)
             }
+            show(R.id.row_window, percent != null)
             setViewVisibility(R.id.row_bar, if (percent == null) View.INVISIBLE else View.VISIBLE)
-            if (percent != null) progress(percent, palette.barColor(percent, item.provider, config), palette.track)
-            setContentDescription(R.id.row, describe(item, if (value != null) status else detail, meter))
+            if (meter != null && percent != null) {
+                text(R.id.row_window, formats.windowShort(meter.window), palette.textSecondary)
+                progress(percent, palette.barColor(percent, item.provider, config), palette.track)
+            }
+            setContentDescription(R.id.row, describe(item, status, meter))
         }
 
     /** The name of the limit. In the demo it also says so, if need be without what the limit covers. */
@@ -361,8 +370,11 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         const val PADDING = 14f
         const val BAR_PADDING = 4f
         const val BADGE_SIZE = 24f
+        const val COMPACT_BADGE_SIZE = 22f
+        const val COMPACT_WINDOW_WIDTH = 26f
+        const val COMPACT_RESET_WIDTH = 38f
         const val HEADER_HEIGHT = 24f
-        const val FOOTER_HEIGHT = 36f
+        const val FOOTER_HEIGHT = 28f
         const val SMALL_SQUARE = 120f
         const val TALL_BAR = 88f
         const val TOUCH_TARGET = 48f

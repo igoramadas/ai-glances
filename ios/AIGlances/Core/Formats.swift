@@ -16,6 +16,16 @@ struct Formats: Sendable {
         }
     }
 
+    func windowShort(_ window: UsageWindow) -> String {
+        switch window {
+        case .fiveHour: "5h"
+        case .daily: "day"
+        case .weekly: "wk"
+        case .monthly: "mo"
+        case .balance: "bal"
+        }
+    }
+
     /// "5-hour", or what an amount means: "Used this month".
     func label(_ meter: Meter) -> String {
         if meter.toolsOnly { return "Tools, \(window(meter.window))" }
@@ -53,6 +63,12 @@ struct Formats: Sendable {
 
     /// "Resets 14:30", with the day when it isn't today. Nil when unknown or already past.
     func reset(_ meter: Meter) -> String? { meter.resetsAt.flatMap { $0 > now ? "Resets \(time($0))" : nil } }
+
+    func resetDuration(_ meter: Meter) -> String? {
+        guard let at = meter.resetsAt, at > now else { return nil }
+        let mins = max(1, Int(ceil(at.timeIntervalSince(now) / 60)))
+        return mins >= 60 ? "\(mins / 60)h" : "\(mins)m"
+    }
 
     /// A shorter `reset` for narrow places: only the day, unless that is today.
     func resetDay(_ meter: Meter) -> String? {
