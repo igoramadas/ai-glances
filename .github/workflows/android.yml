@@ -1,6 +1,7 @@
 name: Android
 
-# Private repo with limited Actions minutes: pull requests only, and only when the app changes.
+# Pull requests only, and only when the app changes. The UI tests in androidTest are compiled here, but only run in the
+# "Android screenshots" workflow, which is started by hand.
 on:
   pull_request:
     paths:
@@ -46,8 +47,8 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0"
 
-      - name: Unit tests, debug build, lint and minified release build
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:assembleRelease
+      - name: Unit tests, debug build, UI test build, lint and minified release build
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease
 
       - name: Upload reports
         if: failure()

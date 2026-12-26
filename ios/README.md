@@ -78,6 +78,8 @@ The next start without them leaves the demo and clears its figures.
 
 The `AIGlancesScreenshots` scheme opens the demo, places every widget on the Home Screen and saves screenshots, in both themes and in the Clear and Tinted looks. Dark mode and large text are settings of the simulator: `xcrun simctl ui booted appearance dark`.
 
+On GitHub Actions it only runs when you start the "iOS screenshots" workflow by hand, with the same rule as for [Android](../README.md#screenshots): once for a pull request with visible changes, when its code is final.
+
 ## Add a provider
 
 1. Add it to `ProviderId` in `Models.swift`.

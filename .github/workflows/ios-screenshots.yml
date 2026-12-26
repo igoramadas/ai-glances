@@ -1,13 +1,9 @@
 name: iOS screenshots
 
-# Driving the simulator is slow, so this only runs when its own test changes, or by hand.
+# Only by hand: once for each pull request with visible changes, when its code is final. Others don't need it.
+# The "iOS" workflow compiles this test on every change, but doesn't run it.
 on:
   workflow_dispatch:
-  push:
-    branches-ignore: [master]
-    paths:
-      - "ios/UITests/**"
-      - ".github/workflows/ios-screenshots.yml"
 
 concurrency:
   group: ios-screenshots-${{ github.ref }}

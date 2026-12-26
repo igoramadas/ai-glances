@@ -1,13 +1,9 @@
 name: Android screenshots
 
-# The emulator is the expensive part of CI, so it only runs when its own test changes, or by hand.
+# Only by hand: once for each pull request with visible changes, when its code is final. Others don't need it.
+# The "Android" workflow compiles these tests on every change, but doesn't run them.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "android/app/src/androidTest/**"
-      - ".github/workflows/android-screenshots.yml"
-      - ".github/scripts/android-screenshots.sh"
 
 concurrency:
   group: android-screenshots-${{ github.ref }}
