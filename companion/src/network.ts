@@ -17,8 +17,8 @@ export const isPrivate = (address: string): boolean => {
 }
 
 export const isLoopback = (host: string): boolean => {
-  const name = host.replace(/^\[|\]$/g, "")
-  return name === "localhost" || name === "::1" || name.startsWith("127.")
+  const name = host.replace(/^\[|\]$/g, "").toLowerCase()
+  return name === "localhost" || name === "::1" || (isIP(name) === 4 && name.startsWith("127."))
 }
 
 /** This computer's private addresses that others can reach. */

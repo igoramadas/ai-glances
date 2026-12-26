@@ -298,5 +298,5 @@ test("private addresses", () => {
   for (const address of ["127.0.0.1", "10.1.2.3", "172.31.0.1", "192.168.1.20", "100.101.1.1", "::1", "fd7a::1", "fe80::1"]) assert.ok(isPrivate(address), address)
   for (const address of ["8.8.8.8", "172.32.0.1", "100.128.0.1", "0.0.0.0", "::", "2001:db8::1", "home.example"]) assert.ok(!isPrivate(address), address)
   for (const host of ["localhost", "127.0.0.1", "::1", "[::1]"]) assert.ok(isLoopback(host), host)
-  for (const host of ["192.168.1.20", "fd7a::1", "[fd7a::1]"]) assert.ok(!isLoopback(host), host)
+  for (const host of ["192.168.1.20", "fd7a::1", "[fd7a::1]", "127.example.com", "127.0.0.1.nip.io"]) assert.ok(!isLoopback(host), host)
 })

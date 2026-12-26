@@ -69,7 +69,7 @@ test("the relay is off unless set, and needs HTTPS outside private networks", as
   assert.equal(parseConfig({ token }).relay, null)
   assert.deepEqual(parseConfig({ token, relay: { code: CODE } }).relay, { code: CODE, url: RELAY_URL })
   assert.equal(parseConfig({ token, relay: { code: CODE, url: "http://127.0.0.1:8787/" } }).relay?.url, "http://127.0.0.1:8787")
-  for (const relay of [{ code: "relay_short" }, { code: CODE, url: "http://example.com" }, { code: CODE, extra: 1 }, "on"]) {
+  for (const relay of [{ code: "relay_short" }, { code: CODE, url: "http://example.com" }, { code: CODE, url: "http://127.example.com" }, { code: CODE, extra: 1 }, "on"]) {
     assert.throws(() => parseConfig({ token, relay }), ConfigError)
   }
   const folder = await mkdtemp(join(tmpdir(), "relay-"))
