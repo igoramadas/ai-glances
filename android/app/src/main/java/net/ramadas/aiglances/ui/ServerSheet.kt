@@ -11,6 +11,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +38,7 @@ import net.ramadas.aiglances.data.Server
 import net.ramadas.aiglances.data.SetupLink
 import net.ramadas.aiglances.data.UsageError
 import net.ramadas.aiglances.data.serverUrl
+import net.ramadas.aiglances.providers.Relay
 
 /** Opens [ServerSheet], filled in when it came from a QR code. */
 class ServerSetup(val link: SetupLink? = null)
@@ -87,6 +91,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
     var checking by remember { mutableStateOf(false) }
     var addressFailed by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<UsageError?>(null) }
+    var relay by remember { mutableStateOf(Relay.isCode(token) || address == Relay.URL) }
     val url = serverUrl(address)
     val isDemo = url == DEMO_ADDRESS
     val isComplete = address.isNotBlank() && (isDemo || token.isNotBlank())
@@ -109,18 +114,39 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         }
     }
 
+    fun paste(link: SetupLink) {
+        address = link.url
+        token = link.token
+        relay = Relay.isCode(link.token)
+    }
+
     if (link == null) {
-        Text(stringResource(R.string.server_steps), style = MaterialTheme.typography.bodyMedium)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(false to R.string.server_direct, true to R.string.server_relay).forEachIndexed { index, (value, label) ->
+                SegmentedButton(
+                    selected = relay == value,
+                    onClick = {
+                        if (relay == value) return@SegmentedButton
+                        relay = value
+                        address = if (value) Relay.URL else ""
+                        token = ""
+                        addressFailed = false
+                        failure = null
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index, 2),
+                ) { Text(stringResource(label)) }
+            }
+        }
+        Text(stringResource(if (relay) R.string.relay_steps else R.string.server_steps), style = MaterialTheme.typography.bodyMedium)
         FilledTonalButton({ openLink(app, GUIDE) }) { Text(stringResource(R.string.server_guide)) }
     }
-    OutlinedTextField(
+    if (!relay || address != Relay.URL) OutlinedTextField(
         address,
         { text ->
             addressFailed = false
             // Some cameras only copy the text of the code.
             val pasted = SetupLink.parse(text)
-            address = pasted?.url ?: text
-            if (pasted != null) token = pasted.token
+            if (pasted != null) paste(pasted) else address = text
         },
         Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.server_address)) },
@@ -139,7 +165,11 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
         keyboardActions = KeyboardActions(onGo = { submit() }),
     )
     if (!isDemo) SecretField(
-        stringResource(R.string.server_token), token, { token = it },
+        stringResource(if (relay) R.string.relay_code else R.string.server_token), token,
+        { text ->
+            val pasted = SetupLink.parse(text)
+            if (pasted != null) paste(pasted) else token = text
+        },
         failure?.let { stringResource(serverErrorText(it)) }, ::submit,
     )
     val notes = if (isDemo) listOfNotNull(
@@ -147,7 +177,7 @@ private fun ServerForm(app: App, link: SetupLink?, server: Server?, onDismiss: (
     ) else listOfNotNull(
         server?.url?.takeIf { url != null && it != url }?.let { stringResource(R.string.server_replaces, it) },
         stringResource(R.string.server_http_warning).takeIf { url?.startsWith("http:") == true },
-        stringResource(R.string.server_privacy),
+        stringResource(if (relay) R.string.relay_privacy else R.string.server_privacy),
     )
     notes.forEach {
         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -12,7 +12,7 @@ import net.ramadas.aiglances.providers.ServerReading
 import kotlin.random.Random
 
 /** Takes over an answer from the server. Providers with their own key are left alone. */
-fun AppState.withServerReadings(readings: Map<ProviderId, ServerReading>, time: Long): AppState {
+fun AppState.withServerReadings(readings: Map<ProviderId, ServerReading>, time: Long, fetchedAt: Long = time): AppState {
     val server = server ?: return this
     val own = accounts.filterValues { !it.fromServer }
     val ours = readings.filterKeys { it !in own }
@@ -20,7 +20,7 @@ fun AppState.withServerReadings(readings: Map<ProviderId, ServerReading>, time: 
     return copy(
         server = server.copy(
             attemptedAt = time,
-            fetchedAt = time,
+            fetchedAt = fetchedAt,
             error = null,
             missing = ours.filterValues { it.isMissing }.mapValues { it.value.message.orEmpty() },
         ),

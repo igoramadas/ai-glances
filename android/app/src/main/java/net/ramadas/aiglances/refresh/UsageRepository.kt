@@ -26,6 +26,8 @@ import net.ramadas.aiglances.data.UsageReport
 import net.ramadas.aiglances.data.keyName
 import net.ramadas.aiglances.providers.CompanionServer
 import net.ramadas.aiglances.providers.Providers
+import net.ramadas.aiglances.providers.Relay
+import net.ramadas.aiglances.providers.ServerReading
 import net.ramadas.aiglances.providers.UsageAdapter
 import net.ramadas.aiglances.providers.UsageRequest
 import kotlin.random.Random
@@ -129,7 +131,7 @@ class UsageRepository(
         listOfNotNull(old.server, old.paused?.server).forEach { credentials.remove(it.keyName) }
         credentials.set(server.keyName, token)
         // The demo's figures are no last figures of this server.
-        store.updateData { (if (it.server?.isDemo == true) it.withoutServer() else it).copy(server = server).withServerReadings(readings, time) }
+        store.updateData { (if (it.server?.isDemo == true) it.withoutServer() else it).copy(server = server).withServerReadings(readings, time, fetchedAt(token, readings, time)) }
         return null
     }
 
@@ -143,6 +145,10 @@ class UsageRepository(
     suspend fun leaveDemo() {
         store.updateData { if (it.server?.isDemo == true) it.withoutServer() else it }
     }
+
+    /** The relay's answer is as old as its upload, which the newest reading is closest to. */
+    private fun fetchedAt(token: String, readings: Map<ProviderId, ServerReading>, time: Long) =
+        if (Relay.isCode(token)) readings.values.maxOfOrNull { it.readAt }?.takeIf { it > 0 } ?: time else time
 
     private suspend fun askServer(force: Boolean) {
         val state = store.data.first()

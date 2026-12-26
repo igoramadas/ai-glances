@@ -12,6 +12,7 @@ struct ServerView: View {
 
     @State private var address = ""
     @State private var token = ""
+    @State private var isRelay = false
     @State private var isEditing = false
     @State private var isBusy = false
     @State private var isConfirming = false
@@ -60,6 +61,7 @@ struct ServerView: View {
         .onChange(of: link, initial: true) {
             address = link?.url ?? server?.url ?? ""
             token = link?.token ?? ""
+            isRelay = Relay.isCode(token) || address == Relay.url
             isEditing = server == nil || link != nil || server?.error == .signIn
             problem = nil
         }
@@ -68,58 +70,85 @@ struct ServerView: View {
     @ViewBuilder private func form(_ server: Server?) -> some View {
         if link == nil {
             Section {
-                Text("Start it on your computer and run “npm run link”. Then scan the code with the Camera app, or copy the address and token here.")
+                // A binding of its own: what a scanned or pasted code sets must not be cleared again.
+                Picker("Connection", selection: Binding(get: { isRelay }, set: { choose($0) })) {
+                    Text("Your address").tag(false)
+                    Text("AI Glances relay").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Text(isRelay
+                    ? "No domain or VPN needed. Start the program on your computer and run “npm run relay”. Then scan the code with the Camera app, or copy the relay code here."
+                    : "Start it on your computer and run “npm run link”. Then scan the code with the Camera app, or copy the address and token here.")
                 Link("Setup guide", destination: Self.guide)
             }
         }
-        Section {
-            TextField("192.168.1.20:8377", text: $address)
-                .accessibilityLabel("Address")
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(isDemo ? .go : .next)
-                .onSubmit { if isDemo { connect() } }
-                .onChange(of: address) {
-                    // The link itself can be pasted here too.
-                    guard let pasted = SetupLink(address) else { return }
-                    address = pasted.url
-                    token = pasted.token
+        // The relay's own address needs no field.
+        if !isRelay || address != Relay.url {
+            Section {
+                TextField("192.168.1.20:8377", text: $address)
+                    .accessibilityLabel("Address")
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(isDemo ? .go : .next)
+                    .onSubmit { if isDemo { connect() } }
+                    .onChange(of: address) {
+                        // The link itself can be pasted here too.
+                        if let pasted = SetupLink(address) { paste(pasted) }
+                    }
+                // What was typed is completed, so say with what.
+                if let url, !isDemo, url != address.trimmingCharacters(in: .whitespaces) {
+                    Text("Connects to \(url)").font(.footnote).foregroundStyle(.secondary)
                 }
-            // What was typed is completed, so say with what.
-            if let url, !isDemo, url != address.trimmingCharacters(in: .whitespaces) {
-                Text("Connects to \(url)").font(.footnote).foregroundStyle(.secondary)
-            }
-            if isDemo, let problem { ProblemText(problem) }
-        } header: {
-            Text("Address")
-        } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if isDemo {
-                    Text("Starts the demo: made-up figures, without a server or a token.")
-                    if let server { Text(Texts.keeps(server)) }
-                    Text(verbatim: "For a server with this name, type its full address, like http://demo:8377.")
-                } else if address.isEmpty {
-                    Text("No server yet? Type “demo” to try the app with sample data.")
+                if isDemo, let problem { ProblemText(problem) }
+            } header: {
+                Text("Address")
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if isDemo {
+                        Text("Starts the demo: made-up figures, without a server or a token.")
+                        if let server { Text(Texts.keeps(server)) }
+                        Text(verbatim: "For a server with this name, type its full address, like http://demo:8377.")
+                    } else if address.isEmpty {
+                        Text("No server yet? Type “demo” to try the app with sample data.")
+                    }
                 }
             }
         }
         if !isDemo {
             Section {
-                SecretField(label: "Token", text: $token).onSubmit(connect)
+                SecretField(label: isRelay ? "Relay code" : "Token", text: $token).onSubmit(connect)
+                    .onChange(of: token) {
+                        if let pasted = SetupLink(token) { paste(pasted) }
+                    }
                 if let problem { ProblemText(problem) }
             } header: {
-                Text("Token")
+                Text(isRelay ? "Relay code" : "Token")
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     if let old = server?.url, let url, old != url { Text("This replaces \(old).") }
                     if url?.hasPrefix("http:") == true {
                         Text("Plain HTTP isn't encrypted. That is usually fine on a home network or VPN you trust. On other Wi-Fi, a device at the same address could receive your token. HTTPS avoids that.")
                     }
-                    Text("The token is kept in this device's Keychain, never copied to another device, and sent only to this address.")
+                    Text(isRelay
+                        ? "Your computer encrypts the figures with this code, so the relay can't read them. It keeps only the latest upload, for up to a day. The code stays in this device's Keychain and is never sent."
+                        : "The token is kept in this device's Keychain, never copied to another device, and sent only to this address.")
                 }
             }
         }
+    }
+
+    private func choose(_ relay: Bool) {
+        isRelay = relay
+        address = relay ? Relay.url : ""
+        token = ""
+        problem = nil
+    }
+
+    private func paste(_ pasted: SetupLink) {
+        address = pasted.url
+        token = pasted.token
+        isRelay = Relay.isCode(token)
     }
 
     private var leaveDemo: some View {

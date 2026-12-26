@@ -132,9 +132,14 @@ actor UsageRepository {
             // The demo's figures are no last figures of this server.
             if $0.server?.isDemo == true { $0.removeServer() }
             $0.server = server
-            $0.take(readings, at: time)
+            $0.take(readings, at: time, fetchedAt: fetchedAt(token, readings))
         }
         return nil
+    }
+
+    /// The relay's answer is as old as its upload, which the newest reading is closest to. Nil means now.
+    private func fetchedAt(_ token: String, _ readings: [ProviderId: ServerReading]) -> Date? {
+        Relay.isCode(token) ? readings.values.compactMap(\.readAt).max() : nil
     }
 
     /// Deletes the server's token. The demo has none: when it ends, the server from before is connected again.

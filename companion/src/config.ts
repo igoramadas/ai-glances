@@ -3,7 +3,9 @@ import { chmod, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "n
 import { homedir } from "node:os"
 import { isAbsolute, join } from "node:path"
 import { isObject, type Json } from "./json.ts"
+import { isLoopback, isPrivate } from "./network.ts"
 import { PROVIDERS } from "./providers/index.ts"
+import { RELAY_CODE, RELAY_URL, type RelaySettings } from "./relay.ts"
 import { PROVIDER_IDS, type ProviderId } from "./types.ts"
 
 export interface ProviderSettings {
@@ -24,6 +26,8 @@ export interface Config {
   password: string | null
   cacheMinutes: number
   providers: Record<ProviderId, ProviderSettings>
+  /** Where encrypted figures are uploaded for the app, or null to upload nothing. */
+  relay: RelaySettings | null
 }
 
 /** Shown without a stack trace. */
@@ -89,7 +93,7 @@ export const newPassword = () =>
 /** Environment variables win over the file. */
 export function parseConfig(root: unknown, env: Env = {}): Config {
   if (!isObject(root)) throw new ConfigError("expected an object")
-  onlyKnown(root, ["host", "port", "url", "token", "password", "cacheMinutes", "providers"], "")
+  onlyKnown(root, ["host", "port", "url", "token", "password", "cacheMinutes", "providers", "relay"], "")
   const token = env.AIGLANCES_TOKEN || root.token
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,}$/.test(token)) {
     throw new ConfigError('"token" needs at least 32 random letters, digits, "-" or "_"')
@@ -112,6 +116,7 @@ export function parseConfig(root: unknown, env: Env = {}): Config {
     password: password || null,
     cacheMinutes: wholeNumber(root.cacheMinutes ?? 5, "cacheMinutes", 1, 1440),
     providers: Object.fromEntries(PROVIDER_IDS.map((id) => [id, parseProvider(id, providers[id], env)])) as Config["providers"],
+    relay: parseRelay(root.relay),
   }
 }
 
@@ -134,6 +139,28 @@ function parseProvider(id: ProviderId, value: unknown, env: Env): ProviderSettin
     monthlyAllowance:
       settings.monthlyAllowance == null ? null : wholeNumber(settings.monthlyAllowance, `providers.${id}.monthlyAllowance`, 1, 1e9),
   }
+}
+
+function parseRelay(value: unknown): RelaySettings | null {
+  if (value == null || value === false) return null
+  if (!isObject(value)) throw new ConfigError('"relay" must be an object. "npm run relay" writes it')
+  onlyKnown(value, ["code", "url"], "relay.")
+  if (typeof value.code !== "string" || !RELAY_CODE.test(value.code)) {
+    throw new ConfigError('"relay.code" is not a relay code. Remove "relay" and run "npm run relay"')
+  }
+  const url = parseUrl(value.url) ?? RELAY_URL
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, "")
+  if (url.startsWith("http:") && !isLoopback(host) && !isPrivate(host)) throw new ConfigError('"relay.url" must start with https://')
+  return { code: value.code, url }
+}
+
+/** Writes or removes the "relay" setting and keeps the others. */
+export async function saveRelay(folder: string, relay: { code: string; url?: string } | null): Promise<void> {
+  const file = join(folder, "config.json")
+  const root = JSON.parse(await readFile(file, "utf8")) as Json
+  if (relay) root.relay = relay
+  else delete root.relay
+  if (!(await replaceFile(file, JSON.stringify(root, null, 2) + "\n"))) throw new ConfigError(`Can't write ${file}`)
 }
 
 /** A typing mistake must not silently turn a setting off. */

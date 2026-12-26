@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ai-glances-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Creates the DNS record and certificate. The ramadas.net zone must be on the same Cloudflare account.
+  "routes": [{ "pattern": "relay.aiglances.ramadas.net", "custom_domain": true }],
+  // Nothing about requests is logged.
+  "observability": { "enabled": false },
+  // SQLite-backed Durable Objects are part of the free plan, and need no database to set up.
+  "durable_objects": { "bindings": [{ "name": "CHANNELS", "class_name": "Channel" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Channel"] }],
+  // Per client address, counted in memory by Cloudflare.
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }]
+}

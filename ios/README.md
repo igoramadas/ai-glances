@@ -1,6 +1,6 @@
 # AI Glances for iPhone and iPad
 
-The same three widgets and settings as the [Android app](../README.md), made with SwiftUI and WidgetKit. It has no third-party dependencies.
+The same three widgets and settings as the [Android app](../README.md), made with SwiftUI and WidgetKit. The app has no third-party dependencies. `swift test` on Linux or Windows downloads Apple's [swift-crypto](https://github.com/apple/swift-crypto) in place of CryptoKit.
 
 It needs iOS or iPadOS 26. That version brought Liquid Glass and the current widget looks, so the app needs no second design for older systems.
 

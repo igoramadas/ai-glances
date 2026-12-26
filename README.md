@@ -12,6 +12,8 @@ Each widget has its own theme (Material or Glass), background color, transparenc
 
 Widget bars can change from green to yellow, orange and red as usage rises, or use one fixed color per provider. On Android, pick provider colors when editing the widget.
 
+The landing page at `aiglances.ramadas.net` is the static folder [`website/`](website), with no build step.
+
 ## Connect your providers
 
 The [companion server](companion/README.md) is the default way: a small program on the computer where you use your AI tools. It reads the usage of all twelve providers, and the app gets everything with one request.
@@ -21,6 +23,8 @@ cd companion
 npm install
 npm start
 ```
+
+No domain or VPN? Run `npm run relay` and choose "AI Glances relay" in the app. The computer encrypts the figures and uploads them to a [relay](relay/README.md) that can't read them. Uploading is off unless you turn it on.
 
 Without a computer that is always on, you can give the app an API key for seven of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
 
@@ -49,7 +53,7 @@ The app says the same on each provider's screen. Unofficial addresses can change
 
 ## Your keys
 
-Keys and the server's token are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider or to your server. Nothing goes to us: the companion server is yours. See the [privacy policy](PRIVACY.md).
+Keys and the server's token are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider or to your server. A relay code is never sent. Nothing goes to us unless you choose the relay, which gets only encrypted figures. See the [privacy policy](PRIVACY.md).
 
 The app talks to providers over HTTPS only. For your own server it also accepts plain HTTP, but only at a private address: this device, a home network, or a VPN. Android can't limit plain HTTP to an address that you type in, so it is allowed in the app's network settings and the app itself checks the address before every request. [What plain HTTP means for you](companion/README.md#plain-http).
 

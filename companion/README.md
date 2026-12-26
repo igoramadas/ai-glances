@@ -17,6 +17,7 @@ The first start writes `~/.config/ai-glances/config.json` with a random token fo
 - **Tailscale or another HTTPS proxy (recommended).** Works everywhere and is encrypted. Keep `host` as it is, run `tailscale serve --bg 8377`, and set `url` to the `https://…ts.net` address it prints.
 - **Your own domain.** Put a reverse proxy with HTTPS in front, see [Reverse proxy](#reverse-proxy).
 - **Home network or VPN.** Set `host` to this computer's own address there, like `192.168.1.20`. See [Plain HTTP](#plain-http) first.
+- **The relay.** No domain, VPN or open port, see [Relay](#relay).
 
 Then connect the phone:
 
@@ -26,6 +27,23 @@ npm run link    # shows the address, the token and a QR code
 ```
 
 Scan the code with the phone's camera. If the camera only shows text, copy it and paste it into the app's Address field. You can also type the address and token.
+
+## Relay
+
+```bash
+npm run relay       # turns uploading on and shows the relay code and a QR code
+npm start           # restart it if it was running
+npm run relay off   # turns it off and deletes the upload
+```
+
+Scan the code with the phone's camera, or choose "AI Glances relay" in the app and type the code. The server keeps working on its own address as before.
+
+- The figures are encrypted on this computer with a key derived from the code. The [relay](../relay/README.md) can't read them. Anyone who has the code can.
+- Figures are read as often as `cacheMinutes` says, and uploaded when they changed, or every 15 minutes so the app knows the computer is still there.
+- The relay only passes data on. The widget's refresh button gets the latest upload and can't make this computer read the providers again.
+- The app treats an upload older than an hour as a server that didn't answer, and keeps its last figures.
+- To replace the code, run `npm run relay off`, then `npm run relay`.
+- `relay.url` in the config file points to a [relay of your own](../relay/README.md), if you run one.
 
 ## Homepage
 
@@ -84,6 +102,7 @@ It asks for a password, which `npm run password` shows. To choose your own, set 
 }
 ```
 
+- `relay`: written by `npm run relay`, see [Relay](#relay). Without it, nothing is uploaded.
 - `url`: the address the phone and your browser use, when it isn't `http://host:port`.
 - `password`: opens the [homepage](#homepage). 12 to 200 characters.
 - `command`: where a command is, when it isn't on the `PATH`, in `~/.local/bin`, `/usr/local/bin` or `/opt/homebrew/bin`.
