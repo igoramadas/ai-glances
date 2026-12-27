@@ -14,17 +14,6 @@
         android:layout_height="22dp"
         android:layout_marginEnd="8dp" />
 
-    <TextView
-        android:id="@+id/row_window"
-        style="@style/Widget.Detail"
-        android:layout_width="26dp"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="8dp"
-        android:fontFamily="sans-serif-medium"
-        android:importantForAccessibility="no"
-        android:textSize="11sp"
-        android:visibility="gone" />
-
     <ProgressBar
         android:id="@+id/row_bar"
         style="@android:style/Widget.ProgressBar.Horizontal"
@@ -37,10 +26,22 @@
         android:saveEnabled="false" />
 
     <TextView
+        android:id="@+id/row_window"
+        style="@style/Widget.Detail"
+        android:layout_width="27dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:fontFamily="sans-serif-medium"
+        android:importantForAccessibility="no"
+        android:textAlignment="viewEnd"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/row_detail"
         style="@style/Widget.Detail"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:gravity="end" />
+        android:textAlignment="viewEnd" />
 </LinearLayout>

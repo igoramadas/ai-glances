@@ -285,13 +285,13 @@ private struct CompactMeterLine: View {
         HStack(spacing: 8) {
             ProviderAvatar(info: ProviderInfo[item.provider], palette: palette, style: config.avatarStyle)
             if let meter = item.main, let percent = meter.percent {
+                UsageBar(percent: percent, palette: palette, height: 6, color: palette.barColor(percent, provider: item.provider))
+                    .frame(minWidth: 44)
                 Text(formats.windowShort(meter.window))
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
                     .foregroundStyle(palette.textSecondary.color)
-                    .frame(width: 26, alignment: .leading)
-                UsageBar(percent: percent, palette: palette, height: 6, color: palette.barColor(percent, provider: item.provider))
-                    .frame(minWidth: 44)
+                    .frame(width: 26, alignment: .trailing)
             } else {
                 Spacer(minLength: 0)
             }

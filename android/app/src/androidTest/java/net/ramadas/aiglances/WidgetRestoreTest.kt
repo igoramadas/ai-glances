@@ -154,10 +154,9 @@ class WidgetRestoreTest {
             }
             assertEquals(View.VISIBLE, rows.getChildAt(0).findViewById<View>(R.id.badge_logo).visibility)
             assertEquals(View.GONE, rows.getChildAt(0).findViewById<View>(R.id.badge_monogram).visibility)
-            assertEquals(
-                View.GONE,
-                render(content, config.copy(showReset = false)).getChildAt(0).findViewById<View>(R.id.row_detail).visibility,
-            )
+            val stale = render(listOf(content[0].copy(status = Status.STALE))).getChildAt(0)
+            assertEquals("wk", stale.findViewById<TextView>(R.id.row_window).text.toString())
+            assertEquals(formats.status(content[0].copy(status = Status.STALE)), stale.findViewById<TextView>(R.id.row_detail).text.toString())
             val empty = render(emptyList())
             assertEquals(app.getString(R.string.choose_providers), empty.findViewById<TextView>(R.id.row_name).text.toString())
         }
@@ -293,7 +292,7 @@ class WidgetRestoreTest {
     }
 
     @Test
-    fun fourCompactBarsFitAndAlignEvenWhenOneResetIsMissing() {
+    fun compactRowsAlignTheBarThenTheRangeThenTheReset() {
         val now = System.currentTimeMillis()
         val providers = listOf(ProviderId.OPENCODE_GO, ProviderId.CLAUDE, ProviderId.CHATGPT, ProviderId.ZAI)
         val windows = listOf(UsageWindow.WEEKLY, UsageWindow.FIVE_HOUR, UsageWindow.DAILY, UsageWindow.MONTHLY)
@@ -304,23 +303,43 @@ class WidgetRestoreTest {
         val config = WidgetConfig(WidgetKind.LIST, providers, listStyle = ListStyle.COMPACT)
         val renderer = WidgetRenderer(app, now)
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            for (width in listOf(190f, 330f)) {
-                val widget = renderer.render(config, content, SizeF(width, 148f)).apply(app, FrameLayout(app))
+            for (width in listOf(190f, 330f)) for (rtl in listOf(false, true)) for (showReset in listOf(true, false)) {
+                val widget = renderer.render(config.copy(showReset = showReset), content, SizeF(width, 148f)).apply(app, FrameLayout(app))
+                if (rtl) widget.layoutDirection = View.LAYOUT_DIRECTION_RTL
                 val w = px(width)
                 val h = px(148f)
                 widget.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
                 widget.layout(0, 0, w, h)
                 val rows = widget.findViewById<ViewGroup>(R.id.rows)
                 assertEquals(4, rows.childCount)
-                val bars = rows.bars()
-                assertTrue(bars.first().width > 0)
-                assertEquals(1, bars.map { it.left to it.right }.distinct().size)
-                val details = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(R.id.row_detail) }
-                assertEquals(listOf("6d", "1h", "33m", ""), details.map { it.text.toString() })
-                assertEquals(View.INVISIBLE, details.last().visibility)
-                for (detail in details.dropLast(1)) {
-                    assertTrue(detail.width in px(38f)..px(38f) + 1)
-                    assertEquals(0, detail.layout.getEllipsisCount(0))
+
+                /** From where the row starts, so that it reads the same in both directions. */
+                fun places(id: Int) = (0 until rows.childCount).map { rows.getChildAt(it) }
+                    .map { row -> row.findViewById<View>(id).let { if (rtl) row.width - it.right to row.width - it.left else it.left to it.right } }
+                    .distinct().single()
+                fun texts(id: Int) = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(id) }
+
+                val bar = places(R.id.row_bar)
+                val range = places(R.id.row_window)
+                assertTrue(bar.second > bar.first)
+                assertTrue(places(R.id.badge).second < bar.first)
+                assertTrue(bar.second < range.first)
+                assertEquals(listOf("wk", "5h", "day", "mo"), texts(R.id.row_window).map { it.text.toString() })
+                val details = texts(R.id.row_detail)
+                if (showReset) {
+                    val reset = places(R.id.row_detail)
+                    assertTrue(range.second < reset.first)
+                    assertEquals(rows.width, reset.second)
+                    assertEquals(listOf("6d", "1h", "33m", ""), details.map { it.text.toString() })
+                    assertEquals(View.INVISIBLE, details.last().visibility)
+                } else {
+                    assertEquals(rows.width, range.second)
+                    assertTrue(details.all { it.visibility == View.GONE })
+                }
+                for (text in texts(R.id.row_window) + if (showReset) details.dropLast(1) else emptyList()) {
+                    assertEquals(0, text.layout.getEllipsisCount(0))
+                    val edge = if (rtl) text.layout.getLineLeft(0) else text.width - text.layout.getLineRight(0)
+                    assertEquals("${text.text} is not at the end of its column", 0f, edge, 1f)
                 }
             }
         }

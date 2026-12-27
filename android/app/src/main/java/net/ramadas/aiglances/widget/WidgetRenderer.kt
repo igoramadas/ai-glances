@@ -373,8 +373,11 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         const val BAR_PADDING = 4f
         const val BADGE_SIZE = 24f
         const val COMPACT_BADGE_SIZE = 22f
-        const val COMPACT_WINDOW_WIDTH = 26f
-        const val COMPACT_RESET_WIDTH = 38f
+
+        /** The same as in the layout. "day" and "59m" fit up to a font size of 150%. */
+        const val COMPACT_WINDOW_WIDTH = 27f
+        const val COMPACT_RESET_WIDTH = 37f
+
         const val HEADER_HEIGHT = 24f
         const val FOOTER_HEIGHT = 28f
         const val SMALL_SQUARE = 120f
